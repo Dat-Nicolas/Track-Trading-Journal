@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SyncStatus, TradeSource } from '@prisma/client';
+import { resolveSyncAccountCapitalUpdate } from '@trackdailytrade/shared';
 import Decimal from 'decimal.js';
 import { calculateRiskAndRMultiple, formatMoney, formatPrice } from '../common/decimal.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,6 +13,10 @@ export interface IngestOptions {
   skippedRows?: number;
   warnings?: string[];
   dryRun?: boolean;
+  initialCapital?: string | null;
+  accountBalance?: string | null;
+  accountEquity?: string | null;
+  currency?: string | null;
 }
 
 export interface IngestSummary {
@@ -50,7 +55,6 @@ export class TradeIngestionService {
     const warnings = [...(options.warnings ?? [])];
     const skippedCount = options.skippedRows ?? 0;
 
-    // Deduplicate within the same batch by externalId (last wins)
     const dedupMap = new Map<string, NormalizedTradeInput>();
     for (const trade of trades) {
       dedupMap.set(trade.externalId, trade);
@@ -157,7 +161,7 @@ export class TradeIngestionService {
           });
           insertedCount++;
         } else {
-          // Idempotent update: NEVER overwrite user's `note`, `tags`, or manual risk (`isManualRisk`)
+          // Idempotent update: NEVER overwrite user's `note`, `preTradePlan`, `postTradeReview`, `screenshotUrl`, `tags`, or manual risk
           const updateData: Prisma.TradeUpdateInput = {
             symbol: t.symbol,
             direction: t.direction,
@@ -179,7 +183,6 @@ export class TradeIngestionService {
           };
 
           if (existing.isManualRisk) {
-            // Preserve manually set initialStopLoss/initialRiskAmount, recompute rMultiple if PnL changed
             const existingSl = existing.initialStopLoss
               ? new Decimal(existing.initialStopLoss.toString())
               : null;
@@ -199,12 +202,10 @@ export class TradeIngestionService {
               ? new Prisma.Decimal(risk.rMultiple.toFixed(4))
               : null;
           } else {
-            // If incoming payload has initial risk (e.g. EA backfill) or existing didn't have one yet
             const hasExistingRisk =
               existing.initialRiskAmount !== null || existing.initialStopLoss !== null;
             const incomingHasRisk = t.initialRiskAmount !== null || t.initialStopLoss !== null;
 
-            // Avoid overwriting EA-captured initialRiskAmount with a plain HTML import that lacks it
             const shouldPreferIncoming =
               t.initialRiskAmount !== null ||
               (!hasExistingRisk && incomingHasRisk) ||
@@ -237,6 +238,65 @@ export class TradeIngestionService {
             data: updateData,
           });
           updatedCount++;
+        }
+      }
+
+      // Reconcile and persist Capital / Balance / Equity ONLY for this specific accountId:
+      // - Strictly uses real broker/report Balance/Equity/InitialCapital via pure resolveSyncAccountCapitalUpdate.
+      // - NEVER writes synthetic `initialBalance + sum(netPnl)` into `currentBalance`/`currentEquity`
+      //   when an import lacks explicit broker balance summary rows.
+      const hasAnyCapitalInput =
+        (options.initialCapital !== undefined && options.initialCapital !== null) ||
+        (options.accountBalance !== undefined && options.accountBalance !== null) ||
+        (options.accountEquity !== undefined && options.accountEquity !== null) ||
+        Boolean(options.currency);
+
+      if (hasAnyCapitalInput && tx.tradingAccount) {
+        const account =
+          typeof tx.tradingAccount.findUnique === 'function'
+            ? await tx.tradingAccount.findUnique({ where: { id: options.accountId } })
+            : null;
+
+        let allTimeClosedNetPnl: string | null = null;
+        if (typeof tx.trade.aggregate === 'function') {
+          const agg = await tx.trade.aggregate({
+            where: { accountId: options.accountId },
+            _sum: { netPnl: true },
+          });
+          allTimeClosedNetPnl = agg._sum.netPnl?.toString() ?? '0';
+        } else {
+          // Fallback sum from current batch if aggregate is unavailable in minimal mocks
+          allTimeClosedNetPnl = uniqueTrades
+            .reduce((sum, tr) => sum.plus(tr.netPnl), new Decimal(0))
+            .toFixed(2);
+        }
+
+        const capitalPatch = resolveSyncAccountCapitalUpdate({
+          existingInitialBalance: account?.initialBalance?.toString() ?? null,
+          incomingInitialCapital: options.initialCapital ?? null,
+          incomingBalance: options.accountBalance ?? null,
+          incomingEquity: options.accountEquity ?? null,
+          allTimeClosedNetPnl,
+        });
+
+        const accountUpdateData: Prisma.TradingAccountUpdateInput = {
+          ...(capitalPatch.initialBalance !== undefined
+            ? { initialBalance: new Prisma.Decimal(capitalPatch.initialBalance) }
+            : {}),
+          ...(capitalPatch.currentBalance !== undefined
+            ? { currentBalance: new Prisma.Decimal(capitalPatch.currentBalance) }
+            : {}),
+          ...(capitalPatch.currentEquity !== undefined
+            ? { currentEquity: new Prisma.Decimal(capitalPatch.currentEquity) }
+            : {}),
+          ...(options.currency ? { currency: options.currency.trim().toUpperCase() } : {}),
+        };
+
+        if (Object.keys(accountUpdateData).length > 0) {
+          await tx.tradingAccount.update({
+            where: { id: options.accountId },
+            data: accountUpdateData,
+          });
         }
       }
     });
