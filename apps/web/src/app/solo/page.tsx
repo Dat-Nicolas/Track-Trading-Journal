@@ -25,7 +25,7 @@ const STATUS_LABEL = { WAITING: 'Đang chờ', ACTIVE: 'Đang đấu', COMPLETED
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-xs font-medium text-zinc-400">{label}</span>
+      <span className="text-xs font-medium text-fg-muted">{label}</span>
       {children}
     </label>
   );
@@ -75,16 +75,16 @@ export default function SoloPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-white">
-          <Swords className="h-5 w-5 text-indigo-400" /> Solo Trading 1v1
+        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-fg">
+          <Swords className="h-5 w-5 text-indigo-500" /> Solo Trading 1v1
         </h1>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-fg-muted">
           Đánh vàng (XAU/USD) giá thật realtime bằng tiền demo, cùng vốn, cùng khung giờ — ai % ROI cao hơn thì thắng kèo. App chỉ ghi sổ cược.
         </p>
       </div>
 
       {error && (
-        <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+        <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-sm text-rose-400">
           {error}
         </p>
       )}
@@ -107,7 +107,7 @@ export default function SoloPage() {
                   <Input required inputMode="decimal" value={form.startingCapital} onChange={(e) => set('startingCapital', e.target.value)} />
                 </Field>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <span className="text-xs font-medium text-zinc-400">Thời gian đấu</span>
+                  <span className="text-xs font-medium text-fg-muted">Thời gian đấu</span>
                   <div className="flex flex-wrap gap-2">
                     {DURATIONS.map((d) => (
                       <button
@@ -118,8 +118,8 @@ export default function SoloPage() {
                         className={cn(
                           'h-8 rounded-md border px-3 text-xs font-medium transition-colors',
                           form.durationMinutes === d.minutes
-                            ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-200'
-                            : 'border-white/[0.08] text-zinc-400 hover:text-white',
+                            ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-500 dark:text-indigo-200'
+                            : 'border-border text-fg-muted hover:text-fg',
                         )}
                       >
                         {d.label}
@@ -170,21 +170,21 @@ export default function SoloPage() {
           <CardTitle>Các kèo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          {list.length === 0 && <p className="text-sm text-zinc-500">Chưa có kèo nào.</p>}
+          {list.length === 0 && <p className="text-sm text-fg-muted">Chưa có kèo nào.</p>}
           {list.map((c) => {
             const winner = c.participants.find((p) => p.id === c.winnerId);
             return (
               <Link
                 key={c.code}
                 href={`/solo/${c.code}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-white/[0.06] px-3 py-2.5 text-sm hover:border-white/[0.14]"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-border-strong"
               >
-                <span className="font-num font-semibold text-white">#{c.code}</span>
+                <span className="font-num font-semibold text-fg">#{c.code}</span>
                 <Badge variant={c.status === 'ACTIVE' ? 'profit' : 'secondary'}>{STATUS_LABEL[c.status]}</Badge>
-                <span className="text-zinc-300">{c.participants.map((p) => p.displayName).join(' vs ') || '—'}</span>
-                <span className="text-zinc-500">Vốn ${Number(c.startingCapital).toLocaleString()} · Cược {Number(c.stakeAmount)} {c.stakeUnit}</span>
+                <span className="text-fg-secondary">{c.participants.map((p) => p.displayName).join(' vs ') || '—'}</span>
+                <span className="text-fg-muted">Vốn ${Number(c.startingCapital).toLocaleString()} · Cược {Number(c.stakeAmount)} {c.stakeUnit}</span>
                 {c.status === 'COMPLETED' && (
-                  <span className="ml-auto flex items-center gap-1 text-amber-300">
+                  <span className="ml-auto flex items-center gap-1 text-amber-500 dark:text-amber-300">
                     <Trophy className="h-3.5 w-3.5" /> {winner ? winner.displayName : 'Hoà'}
                   </span>
                 )}

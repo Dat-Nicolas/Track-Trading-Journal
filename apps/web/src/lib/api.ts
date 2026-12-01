@@ -204,6 +204,7 @@ export interface SoloParticipantDto {
   floatingPnl: string;
   freeMargin: string;
   tradeCount: number;
+  openCount?: number;
   winRate: number;
   maxDrawdownPct: number;
   curve: Array<{ unixTime: number; roiPct: number }>;
@@ -226,6 +227,16 @@ export interface SoloScoreboardDto {
   leaderId: string | null;
   youId: string | null;
   participants: SoloParticipantDto[];
+}
+
+export type SoloChartInterval = '1m' | '5m' | '15m' | '30m' | '1h' | '4h' | '1d';
+
+export interface SoloChartCandleDto {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
 }
 
 export interface SoloListItemDto {
@@ -269,6 +280,8 @@ const soloHeaders = (code: string): HeadersInit => {
 export const api = {
   // Solo 1v1 vàng
   getSoloList: () => apiFetch<SoloListItemDto[]>('/solo'),
+  getSoloCandles: (interval: SoloChartInterval = '1m', limit = 240) =>
+    apiFetch<SoloChartCandleDto[]>(`/solo/candles${buildQuery({ interval, limit })}`),
   createSolo: (body: {
     title?: string;
     hostName: string;
@@ -290,6 +303,12 @@ export const api = {
     apiFetch<SoloScoreboardDto>(`${soloPath(code)}/positions/${encodeURIComponent(positionId)}/close`, {
       method: 'POST',
       headers: soloHeaders(code),
+    }),
+  soloCloseBulk: (code: string, mode: 'ALL' | 'PROFIT' | 'LOSS') =>
+    apiFetch<SoloScoreboardDto>(`${soloPath(code)}/positions/close-bulk`, {
+      method: 'POST',
+      headers: soloHeaders(code),
+      body: JSON.stringify({ mode }),
     }),
   cancelSolo: (code: string) =>
     apiFetch<{ deleted: boolean }>(soloPath(code), { method: 'DELETE', headers: soloHeaders(code) }),

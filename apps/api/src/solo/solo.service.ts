@@ -282,6 +282,28 @@ export class SoloService {
     return this.scoreboard(code, token);
   }
 
+  async closeBulk(code: string, token: string | undefined, mode: 'ALL' | 'PROFIT' | 'LOSS') {
+    const { room, price } = await this.sync(await this.load(code));
+    const me = this.me(room, token);
+    if (room.status !== SoloStatus.ACTIVE) {
+      return this.scoreboard(code, token);
+    }
+
+    const now = new Date();
+    const openPositions = me.positions.filter((x) => !x.closeTime);
+    for (const p of openPositions) {
+      const pnl = positionPnl(p.side, p.lots.toString(), p.entryPrice.toString(), price);
+      const match =
+        mode === 'ALL' ||
+        (mode === 'PROFIT' && pnl.gt(0)) ||
+        (mode === 'LOSS' && pnl.lt(0));
+      if (match) {
+        await this.closePosition(p, price, now, 'MANUAL');
+      }
+    }
+    return this.scoreboard(code, token);
+  }
+
   // ---------- Đọc ----------
 
   async scoreboard(code: string, token?: string) {
@@ -301,6 +323,8 @@ export class SoloService {
     });
     const leader = players.length === 2 ? pickWinner(players[0].score, players[1].score) : null;
 
+    const youId = room.participants.find((p) => token && p.token === token)?.id ?? null;
+
     return {
       code: room.code,
       title: room.title,
@@ -315,36 +339,45 @@ export class SoloService {
       stakeUnit: room.stakeUnit,
       winnerId: room.winnerId,
       leaderId: leader === null ? null : players[leader].pl.id,
-      youId: room.participants.find((p) => token && p.token === token)?.id ?? null,
-      participants: players.map(({ pl, st, score }) => ({
-        id: pl.id,
-        displayName: pl.displayName,
-        role: pl.role,
-        netPnl: formatMoney(score.netPnl),
-        roiPct: score.roiPct.toDecimalPlaces(2).toNumber(),
-        equity: formatMoney(st.equity),
-        floatingPnl: formatMoney(st.floating),
-        freeMargin: formatMoney(st.freeMargin),
-        tradeCount: score.tradeCount,
-        winRate: score.winRate,
-        maxDrawdownPct: score.maxDrawdownPct,
-        curve: score.curve,
-        positions: pl.positions.map((x) => ({
-          id: x.id,
-          side: x.side,
-          lots: x.lots.toString(),
-          entryPrice: x.entryPrice.toFixed(2),
-          stopLoss: x.stopLoss?.toFixed(2) ?? null,
-          takeProfit: x.takeProfit?.toFixed(2) ?? null,
-          openTime: x.openTime.toISOString(),
-          exitPrice: x.exitPrice?.toFixed(2) ?? null,
-          closeTime: x.closeTime?.toISOString() ?? null,
-          closeReason: x.closeReason,
-          netPnl: x.closeTime
-            ? formatMoney(new Decimal(x.netPnl!.toString()))
-            : formatMoney(positionPnl(x.side, x.lots.toString(), x.entryPrice.toString(), price)),
-        })),
-      })),
+      youId,
+      participants: players.map(({ pl, st, score }) => {
+        // Khi kèo đang đấu (ACTIVE), ẩn danh sách lệnh của đối thủ để mỗi người đánh độc lập.
+        // Hết giờ (COMPLETED) mới mở toàn bộ lịch sử lệnh 2 bên để đối chiếu minh bạch.
+        const canSeePositions = !live || pl.id === youId;
+        const openCount = pl.positions.filter((x) => !x.closeTime).length;
+        return {
+          id: pl.id,
+          displayName: pl.displayName,
+          role: pl.role,
+          netPnl: formatMoney(score.netPnl),
+          roiPct: score.roiPct.toDecimalPlaces(2).toNumber(),
+          equity: formatMoney(st.equity),
+          floatingPnl: formatMoney(st.floating),
+          freeMargin: formatMoney(st.freeMargin),
+          tradeCount: score.tradeCount,
+          openCount,
+          winRate: score.winRate,
+          maxDrawdownPct: score.maxDrawdownPct,
+          curve: score.curve,
+          positions: canSeePositions
+            ? pl.positions.map((x) => ({
+                id: x.id,
+                side: x.side,
+                lots: x.lots.toString(),
+                entryPrice: x.entryPrice.toFixed(2),
+                stopLoss: x.stopLoss?.toFixed(2) ?? null,
+                takeProfit: x.takeProfit?.toFixed(2) ?? null,
+                openTime: x.openTime.toISOString(),
+                exitPrice: x.exitPrice?.toFixed(2) ?? null,
+                closeTime: x.closeTime?.toISOString() ?? null,
+                closeReason: x.closeReason,
+                netPnl: x.closeTime
+                  ? formatMoney(new Decimal(x.netPnl!.toString()))
+                  : formatMoney(positionPnl(x.side, x.lots.toString(), x.entryPrice.toString(), price)),
+              }))
+            : [],
+        };
+      }),
     };
   }
 
