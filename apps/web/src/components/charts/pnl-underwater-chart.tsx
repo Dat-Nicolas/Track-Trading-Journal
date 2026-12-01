@@ -64,8 +64,8 @@ export function PnlUnderwaterChart({
   const refStroke = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.25)';
 
   return (
-    <div className="h-[290px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="h-[290px] w-full min-w-0">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <ComposedChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 2 }}>
           <defs>
             <linearGradient id="cumPnlGradient" x1="0" y1="0" x2="0" y2="1">

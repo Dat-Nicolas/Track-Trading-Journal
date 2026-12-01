@@ -164,13 +164,13 @@ export default function TradesPage() {
         <p className="mt-0.5 text-xs text-fg-muted">{t.trades.subtitle}</p>
       </div>
 
-      {/* Single-row Fintech Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-card lg:flex-nowrap">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-fg-muted" />
+      {/* Responsive Fintech Toolbar (Mobile 2-col + full search / Desktop single-row) */}
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-card md:flex-row md:flex-nowrap md:items-center">
+        <div className="relative w-full md:min-w-[200px] md:flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" />
           <Input
             ref={searchInputRef}
-            className="h-8 pl-8 pr-10 text-xs"
+            className="h-10 pl-8 pr-10 text-base md:h-8 md:text-xs"
             placeholder={t.trades.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -180,79 +180,83 @@ export default function TradesPage() {
               type="button"
               aria-label={t.common.reset}
               onClick={() => setSearch('')}
-              className="absolute right-2 top-1.5 rounded p-0.5 text-fg-muted hover:text-fg"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-fg-muted hover:text-fg"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <kbd className="font-num pointer-events-none absolute right-2 top-1.5 hidden rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-fg-muted sm:inline-block">
+            <kbd className="font-num pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-fg-muted md:inline-block">
               /
             </kbd>
           )}
         </div>
 
-        <Select
-          value={filters.symbol || ALL_VAL}
-          onValueChange={(v) =>
-            setFilters((prev) => ({ ...prev, symbol: v === ALL_VAL ? '' : v }))
-          }
-        >
-          <SelectTrigger className="h-8 w-[145px] shrink-0">
-            <SelectValue placeholder="Symbol" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_VAL}>{t.common.allSymbols}</SelectItem>
-            {symbols.map((s) => (
-              <SelectItem key={s} value={s}>
-                <span className="font-num">{s}</span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={filters.tagIds?.[0] || ALL_VAL}
-          onValueChange={(v) =>
-            setFilters((prev) => ({ ...prev, tagIds: v === ALL_VAL ? [] : [v] }))
-          }
-        >
-          <SelectTrigger className="h-8 w-[165px] shrink-0">
-            <SelectValue placeholder={t.common.allTags} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_VAL}>{t.common.allTags}</SelectItem>
-            {tags.map((tag) => (
-              <SelectItem key={tag.id} value={tag.id}>
-                <span className="flex items-center gap-2">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: tag.color }}
-                  />
-                  {tag.name}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <SegmentedControl
-          options={sideOptions}
-          value={side}
-          onChange={setSide}
-          className="shrink-0"
-        />
-
-        {hasLocalFilters && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 shrink-0 px-2.5 text-xs"
-            onClick={clearLocalFilters}
+        <div className="grid grid-cols-2 gap-2 md:contents">
+          <Select
+            value={filters.symbol || ALL_VAL}
+            onValueChange={(v) =>
+              setFilters((prev) => ({ ...prev, symbol: v === ALL_VAL ? '' : v }))
+            }
           >
-            <X className="h-3.5 w-3.5" />
-            {t.common.reset}
-          </Button>
-        )}
+            <SelectTrigger className="h-10 w-full md:h-8 md:w-[145px] md:shrink-0">
+              <SelectValue placeholder="Symbol" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_VAL}>{t.common.allSymbols}</SelectItem>
+              {symbols.map((s) => (
+                <SelectItem key={s} value={s}>
+                  <span className="font-num">{s}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={filters.tagIds?.[0] || ALL_VAL}
+            onValueChange={(v) =>
+              setFilters((prev) => ({ ...prev, tagIds: v === ALL_VAL ? [] : [v] }))
+            }
+          >
+            <SelectTrigger className="h-10 w-full md:h-8 md:w-[165px] md:shrink-0">
+              <SelectValue placeholder={t.common.allTags} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_VAL}>{t.common.allTags}</SelectItem>
+              {tags.map((tag) => (
+                <SelectItem key={tag.id} value={tag.id}>
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: tag.color }}
+                    />
+                    {tag.name}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div className="col-span-2 flex items-center justify-between gap-2 md:contents">
+            <SegmentedControl
+              options={sideOptions}
+              value={side}
+              onChange={setSide}
+              className="shrink-0"
+            />
+
+            {hasLocalFilters && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-9 shrink-0 px-2.5 text-xs md:h-8"
+                onClick={clearLocalFilters}
+              >
+                <X className="h-3.5 w-3.5" />
+                {t.common.reset}
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Summary Strip */}
@@ -310,9 +314,152 @@ export default function TradesPage() {
         </div>
       </div>
 
-      {/* Fintech Trades Table */}
+      {/* Mobile Trade Card List (< md) & Desktop Fintech Table (>= md) */}
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Card List */}
+        <div className="block md:hidden" data-testid="mobile-trade-cards">
+          {loading ? (
+            <div className="divide-y divide-border">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="space-y-2.5 p-3.5">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-5 w-28" />
+                    <Skeleton className="h-5 w-24" />
+                  </div>
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3.5 w-36" />
+                </div>
+              ))}
+            </div>
+          ) : trades.length === 0 ? (
+            <div className="px-5 py-12 text-center">
+              <div className="mx-auto flex max-w-md flex-col items-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border-strong bg-subtle text-fg-muted">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 text-sm font-semibold text-fg">
+                  {hasLocalFilters ? t.trades.emptyFilteredTitle : t.trades.emptyTitle}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">
+                  {hasLocalFilters ? t.trades.emptyFilteredDesc : t.trades.emptyDesc}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {hasLocalFilters ? (
+                    <Button size="sm" variant="secondary" onClick={clearLocalFilters}>
+                      {t.trades.clearCurrentFilters}
+                    </Button>
+                  ) : (
+                    <>
+                      <Link href="/import">
+                        <Button size="sm">
+                          <Upload className="h-3.5 w-3.5" />
+                          {t.dashboard.ctaImportMt5}
+                        </Button>
+                      </Link>
+                      <Link href="/accounts">
+                        <Button size="sm" variant="secondary">
+                          <Wallet className="h-3.5 w-3.5" />
+                          {t.dashboard.ctaManageAccounts}
+                        </Button>
+                      </Link>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {trades.map((trade) => (
+                <button
+                  key={trade.id}
+                  type="button"
+                  onClick={() => setSelectedTrade(trade)}
+                  className="block w-full p-3.5 text-left transition-colors active:bg-hover"
+                >
+                  {/* Row 1: Symbol + BUY/SELL (left) | Net PnL + R-Multiple (right) */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="font-num truncate text-[15px] font-bold text-fg">
+                        {trade.symbol}
+                      </span>
+                      <Badge variant={trade.direction === 'BUY' ? 'profit' : 'loss'}>
+                        {trade.direction}
+                      </Badge>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={`font-num text-[15px] font-bold leading-tight ${pnlColorClass(trade.netPnl)}`}
+                      >
+                        {formatCurrency(trade.netPnl, trade.accountCurrency, true)}
+                      </p>
+                      <p
+                        className={`font-num mt-0.5 text-[11.5px] font-medium ${
+                          trade.rMultiple ? pnlColorClass(trade.rMultiple) : 'text-fg-faint'
+                        }`}
+                      >
+                        {trade.rMultiple
+                          ? `${Number(trade.rMultiple) >= 0 ? '+' : ''}${Number(trade.rMultiple).toFixed(2)}R`
+                          : '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Row 2: Entry -> Exit + Volume + Holding Time */}
+                  <div className="font-num mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-muted">
+                    <span>
+                      {trade.openPrice} <span className="text-fg-faint">→</span>{' '}
+                      <span className="text-fg-secondary">{trade.closePrice}</span>
+                    </span>
+                    <span className="text-fg-faint">·</span>
+                    <span className="text-fg-secondary">{trade.volume} lot</span>
+                    <span className="text-fg-faint">·</span>
+                    <span>{formatDuration(trade.holdingSeconds)}</span>
+                  </div>
+
+                  {/* Row 3: Close Time (UTC+7) + Tags / Icons */}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-num text-[11px] text-fg-muted">
+                      {formatDateTimeInTz(trade.closeTime, tz)} ({shortTz})
+                    </span>
+                    {(trade.tags.length > 0 ||
+                      trade.screenshotUrl ||
+                      trade.note ||
+                      trade.preTradePlan ||
+                      trade.postTradeReview) && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {trade.tags.map((tag) => (
+                          <span
+                            key={tag.id}
+                            className="inline-flex items-center gap-1 rounded-full border border-border bg-elevated px-2 py-0.5 text-[10.5px] text-fg-secondary"
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: tag.color }}
+                            />
+                            {tag.name}
+                          </span>
+                        ))}
+                        {trade.screenshotUrl && (
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-[var(--accent-bg)] text-[var(--accent-fg)]">
+                            <Camera className="h-3 w-3" aria-hidden="true" />
+                          </span>
+                        )}
+                        {(trade.note || trade.preTradePlan || trade.postTradeReview) && (
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-hover text-fg-muted">
+                            <FileText className="h-3 w-3" aria-hidden="true" />
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table (>= md) */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-[13px]">
             <thead className="border-b border-border bg-elevated text-[11.5px] font-medium text-fg-muted">
               <tr>
@@ -458,7 +605,7 @@ export default function TradesPage() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex items-center justify-between border-t border-border bg-subtle px-4 py-2.5 text-xs text-fg-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-subtle px-3.5 py-2.5 text-xs text-fg-muted md:px-4">
           <span className="font-num">
             {t.common.showing} <strong className="text-fg">{trades.length}</strong> /{' '}
             <strong className="text-fg">{total}</strong> {t.common.tradesCount} · {t.common.page}{' '}
@@ -470,6 +617,7 @@ export default function TradesPage() {
               variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-9 md:h-8"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               {t.common.prev}
@@ -479,6 +627,7 @@ export default function TradesPage() {
               variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="h-9 md:h-8"
             >
               {t.common.next}
               <ChevronRight className="h-3.5 w-3.5" />

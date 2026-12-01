@@ -140,14 +140,14 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <Select
             value={activeSymbolVal}
             onValueChange={(v) =>
               setFilters((prev) => ({ ...prev, symbol: v === ALL_VAL ? '' : v }))
             }
           >
-            <SelectTrigger className="h-8 w-[145px]">
+            <SelectTrigger className="h-9 w-full sm:h-8 sm:w-[145px]">
               <SelectValue placeholder={t.common.allSymbols} />
             </SelectTrigger>
             <SelectContent>
@@ -166,7 +166,7 @@ export default function DashboardPage() {
               setFilters((prev) => ({ ...prev, tagIds: v === ALL_VAL ? [] : [v] }))
             }
           >
-            <SelectTrigger className="h-8 w-[170px]">
+            <SelectTrigger className="h-9 w-full sm:h-8 sm:w-[170px]">
               <SelectValue placeholder={t.common.allStrategyTags} />
             </SelectTrigger>
             <SelectContent>
@@ -387,11 +387,11 @@ export default function DashboardPage() {
 
       {/* Main Chart + Zella Score Radar Grid */}
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card className="min-w-0 xl:col-span-2">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="min-w-0">
               <CardTitle className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-indigo-500" />
+                <Activity className="h-4 w-4 shrink-0 text-[var(--accent-fg)]" />
                 {curveMode === 'equity'
                   ? 'Equity Curve'
                   : 'Cumulative Net PnL & Drawdown Underwater'}
@@ -402,11 +402,14 @@ export default function DashboardPage() {
                   : t.dashboard.underwaterDesc}
               </CardDescription>
             </div>
-            <SegmentedControl
-              options={CURVE_MODES}
-              value={curveMode}
-              onChange={setCurveMode}
-            />
+            <div className="max-w-full overflow-x-auto no-scrollbar">
+              <SegmentedControl
+                options={CURVE_MODES}
+                value={curveMode}
+                onChange={setCurveMode}
+                className="w-max"
+              />
+            </div>
           </CardHeader>
           <CardContent>
             {curveMode === 'equity' ? (
@@ -439,7 +442,7 @@ export default function DashboardPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Globe2 className="h-4 w-4 text-indigo-500" />
+            <Globe2 className="h-4 w-4 text-[var(--accent-fg)]" />
             {t.dashboard.sessionTitle}
           </CardTitle>
           <CardDescription>{t.dashboard.sessionSubtitle}</CardDescription>
@@ -522,17 +525,20 @@ export default function DashboardPage() {
       </Card>
 
       {/* Detailed Breakdowns */}
-      <Card>
+      <Card className="min-w-0">
         <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <CardTitle>{t.dashboard.breakdownTitle}</CardTitle>
             <CardDescription>{t.dashboard.breakdownSubtitle}</CardDescription>
           </div>
-          <SegmentedControl
-            options={breakdownTabs}
-            value={activeTab}
-            onChange={setActiveTab}
-          />
+          <div className="max-w-full overflow-x-auto no-scrollbar">
+            <SegmentedControl
+              options={breakdownTabs}
+              value={activeTab}
+              onChange={setActiveTab}
+              className="w-max"
+            />
+          </div>
         </CardHeader>
         <CardContent className="space-y-5">
           {activeTab === 'hour' && (

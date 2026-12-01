@@ -28,6 +28,8 @@ interface FilterContextValue {
   totalPortfolioNetPnl: string;
 }
 
+const SELECTED_ACCOUNT_STORAGE_KEY = 'tdt_selected_account_id';
+
 const DEFAULT_FILTERS: GlobalFilterParams = {
   accountId: '',
   from: '',
@@ -52,10 +54,40 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
   const [tags, setTags] = React.useState<TagDto[]>([]);
   const [symbols, setSymbols] = React.useState<string[]>([]);
   const [loadingRefs, setLoadingRefs] = React.useState(true);
+  const [hasHydratedAccount, setHasHydratedAccount] = React.useState(false);
+  const [hasLoadedAccounts, setHasLoadedAccounts] = React.useState(false);
   const [filters, setFilters] = React.useState<GlobalFilterParams>(DEFAULT_FILTERS);
   const [datePreset, setDatePreset] = React.useState<DatePreset>('all');
   const [refreshTick, setRefreshTick] = React.useState(0);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
+
+  // Restore last selected account from localStorage on mount so browser refresh keeps current account
+  React.useEffect(() => {
+    try {
+      const savedAccountId = localStorage.getItem(SELECTED_ACCOUNT_STORAGE_KEY);
+      if (savedAccountId) {
+        setFilters((prev) => (prev.accountId ? prev : { ...prev, accountId: savedAccountId }));
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      setHasHydratedAccount(true);
+    }
+  }, []);
+
+  // Persist selected account whenever it changes after hydration
+  React.useEffect(() => {
+    if (!hasHydratedAccount) return;
+    try {
+      if (filters.accountId) {
+        localStorage.setItem(SELECTED_ACCOUNT_STORAGE_KEY, filters.accountId);
+      } else {
+        localStorage.removeItem(SELECTED_ACCOUNT_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [filters.accountId, hasHydratedAccount]);
 
   const refreshReferences = React.useCallback(async () => {
     setLoadingRefs(true);
@@ -68,6 +100,7 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
       setAccounts(accs);
       setTags(tgs);
       setSymbols(syms);
+      setHasLoadedAccounts(true);
     } catch (err) {
       console.error('Failed to load filter references:', err);
     } finally {
@@ -78,6 +111,14 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     void refreshReferences();
   }, [refreshReferences]);
+
+  // If the persisted account was deleted or no longer exists, safely fall back to All Accounts
+  React.useEffect(() => {
+    if (!hasHydratedAccount || !hasLoadedAccounts || !filters.accountId) return;
+    if (!accounts.some((a) => a.id === filters.accountId)) {
+      setFilters((prev) => ({ ...prev, accountId: '' }));
+    }
+  }, [accounts, filters.accountId, hasHydratedAccount, hasLoadedAccounts]);
 
   const applyDatePreset = React.useCallback((preset: Exclude<DatePreset, 'custom'>) => {
     setDatePreset(preset);

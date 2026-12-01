@@ -1,11 +1,14 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
+  Activity,
   Globe,
   Languages,
   Moon,
   RefreshCw,
+  SlidersHorizontal,
   Sun,
   Wallet,
 } from 'lucide-react';
@@ -20,6 +23,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Sheet,
+  SheetCloseButton,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import {
   DISPLAY_TIMEZONE_PRESETS,
   formatCompactCurrency,
@@ -70,156 +81,251 @@ export function GlobalTopbar() {
   const currentAccountVal = filters.accountId || ALL_ACCOUNTS_VAL;
   const activeTimezone = filters.timezone || 'Asia/Ho_Chi_Minh';
   const shortTz = getShortTimezoneLabel(activeTimezone);
+  const hasActiveMobileFilter = Boolean(
+    filters.from || filters.to || activeTimezone !== 'Asia/Ho_Chi_Minh',
+  );
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-topbar px-4 backdrop-blur-md lg:px-6">
-      {/* Left: Global Account Switcher */}
-      <div className="flex min-w-0 items-center gap-2">
-        <Select
-          value={currentAccountVal}
-          onValueChange={(val) =>
-            setFilters((prev) => ({
-              ...prev,
-              accountId: val === ALL_ACCOUNTS_VAL ? '' : val,
-            }))
-          }
-        >
-          <SelectTrigger
-            aria-label={t.topbar.selectAccount}
-            className="h-8 w-[195px] sm:w-[235px]"
+    <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-topbar backdrop-blur-md">
+      {/* Row 1: Mobile Header (Logo + Account | Theme, VI/EN, Refresh) / Desktop Full Topbar */}
+      <div className="flex h-14 items-center justify-between gap-2 px-3 md:gap-2.5 md:px-4 lg:px-6">
+        {/* Left: Mobile Logo + Global Account Switcher */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+          <Link
+            href="/"
+            aria-label="TrackDailyTrade"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm md:hidden"
           >
-            <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <Wallet className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                <span className="truncate text-[12.5px] font-medium text-fg">
-                  {selectedAccount
-                    ? selectedAccount.name
-                    : `${t.topbar.allAccounts} (${accounts.length})`}
+            <Activity className="h-4 w-4" aria-hidden="true" />
+          </Link>
+
+          <Select
+            value={currentAccountVal}
+            onValueChange={(val) =>
+              setFilters((prev) => ({
+                ...prev,
+                accountId: val === ALL_ACCOUNTS_VAL ? '' : val,
+              }))
+            }
+          >
+            <SelectTrigger
+              aria-label={t.topbar.selectAccount}
+              className="h-9 min-w-0 flex-1 md:h-8 md:w-[235px] md:flex-none"
+            >
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 md:gap-2">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Wallet className="hidden h-3.5 w-3.5 shrink-0 text-[var(--accent-fg)] md:inline-block" />
+                  <span className="truncate text-[12.5px] font-medium text-fg">
+                    {selectedAccount
+                      ? selectedAccount.name
+                      : `${t.topbar.allAccounts} (${accounts.length})`}
+                  </span>
                 </span>
-              </span>
-              <span className="font-num shrink-0 rounded bg-hover px-1.5 py-0.5 text-[11px] text-fg-secondary">
-                {formatCompactCurrency(
-                  selectedAccount ? selectedAccount.currentEquity : totalPortfolioEquity,
-                  activeAccountCurrency,
-                )}
-              </span>
-            </div>
-          </SelectTrigger>
-          <SelectContent className="w-[290px]">
-            <SelectItem value={ALL_ACCOUNTS_VAL}>
-              <div className="flex w-full items-center justify-between gap-3">
-                <span className="font-medium">
-                  {t.topbar.allAccounts} ({accounts.length})
-                </span>
-                <span className="font-num text-[11px] text-fg-muted">
-                  {formatCompactCurrency(totalPortfolioEquity, activeAccountCurrency)}
+                <span className="font-num shrink-0 rounded bg-hover px-1.5 py-0.5 text-[11px] text-fg-secondary">
+                  {formatCompactCurrency(
+                    selectedAccount ? selectedAccount.currentEquity : totalPortfolioEquity,
+                    activeAccountCurrency,
+                  )}
                 </span>
               </div>
-            </SelectItem>
-            {accounts.length > 0 && <SelectSeparator />}
-            {accounts.map((acc) => (
-              <SelectItem key={acc.id} value={acc.id}>
+            </SelectTrigger>
+            <SelectContent className="w-[min(90vw,290px)]">
+              <SelectItem value={ALL_ACCOUNTS_VAL}>
                 <div className="flex w-full items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-fg">{acc.name}</p>
-                    <p className="font-num text-[10.5px] text-fg-faint">#{acc.accountNumber}</p>
-                  </div>
-                  <span className="font-num shrink-0 text-[11.5px] text-fg-secondary">
-                    {formatCompactCurrency(acc.currentEquity, acc.currency)}
+                  <span className="font-medium">
+                    {t.topbar.allAccounts} ({accounts.length})
+                  </span>
+                  <span className="font-num text-[11px] text-fg-muted">
+                    {formatCompactCurrency(totalPortfolioEquity, activeAccountCurrency)}
                   </span>
                 </div>
               </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+              {accounts.length > 0 && <SelectSeparator />}
+              {accounts.map((acc) => (
+                <SelectItem key={acc.id} value={acc.id}>
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-fg">{acc.name}</p>
+                      <p className="font-num text-[10.5px] text-fg-faint">#{acc.accountNumber}</p>
+                    </div>
+                    <span className="font-num shrink-0 text-[11.5px] text-fg-secondary">
+                      {formatCompactCurrency(acc.currentEquity, acc.currency)}
+                    </span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Right: Desktop Filters + Shared Independent Theme, Language & Refresh Controls */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div className="hidden items-center gap-1.5 md:flex">
+            <SegmentedControl
+              options={presetOptions}
+              value={datePreset === 'custom' ? ('all' as Exclude<DatePreset, 'custom'>) : datePreset}
+              onChange={applyDatePreset}
+              className={cn(
+                datePreset === 'custom' &&
+                  '[&_button]:bg-transparent [&_button]:text-fg-muted [&_button]:shadow-none [&_button]:ring-0',
+              )}
+            />
+
+            <DateRangePicker
+              from={filters.from ?? ''}
+              to={filters.to ?? ''}
+              onChange={setCustomDateRange}
+            />
+
+            <Select
+              value={activeTimezone}
+              onValueChange={(val) => setFilters((prev) => ({ ...prev, timezone: val }))}
+            >
+              <SelectTrigger aria-label={t.topbar.displayTimezone} className="h-8 w-[92px] shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+                  <SelectValue>{shortTz}</SelectValue>
+                </div>
+              </SelectTrigger>
+              <SelectContent className="w-[195px]" align="end">
+                {DISPLAY_TIMEZONE_PRESETS.map((tz) => (
+                  <SelectItem key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="mx-0.5 h-4 w-px bg-border" />
+          </div>
+
+          {/* Independent Button 1: Theme Toggle (Dark <-> Light) */}
+          <Button
+            type="button"
+            size="icon"
+            variant="secondary"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? t.topbar.switchToLight : t.topbar.switchToDark}
+            aria-label={theme === 'dark' ? t.topbar.switchToLight : t.topbar.switchToDark}
+            data-testid="theme-toggle-btn"
+            className="h-9 w-9 md:h-8 md:w-8"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5 text-amber-400" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 text-indigo-600" />
+            )}
+          </Button>
+
+          {/* Independent Button 2: Language Toggle (VI <-> EN) */}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={toggleLocale}
+            title={locale === 'vi' ? t.topbar.switchToEn : t.topbar.switchToVi}
+            aria-label={locale === 'vi' ? t.topbar.switchToEn : t.topbar.switchToVi}
+            data-testid="locale-toggle-btn"
+            className="h-9 gap-1 px-2.5 md:h-8"
+          >
+            <Languages className="h-3.5 w-3.5 text-fg-muted" />
+            <span className="font-num text-[11.5px] font-semibold uppercase text-fg">
+              {locale}
+            </span>
+          </Button>
+
+          {/* Refresh */}
+          <Button
+            type="button"
+            size="icon"
+            variant="secondary"
+            title={t.topbar.refresh}
+            aria-label={t.topbar.refresh}
+            onClick={() => void triggerGlobalRefresh()}
+            className="h-9 w-9 md:h-8 md:w-8"
+          >
+            <RefreshCw
+              className={cn(
+                'h-3.5 w-3.5 text-fg-secondary',
+                isRefreshing && 'animate-spin text-[var(--accent-fg)]',
+              )}
+            />
+          </Button>
+        </div>
       </div>
 
-      {/* Right: Date Presets + Custom Range + Timezone + Independent Theme & Language Toggles + Refresh */}
-      <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto">
-        <SegmentedControl
-          options={presetOptions}
-          value={datePreset === 'custom' ? ('all' as Exclude<DatePreset, 'custom'>) : datePreset}
-          onChange={applyDatePreset}
-          className={cn(
-            datePreset === 'custom' &&
-              '[&_button]:bg-transparent [&_button]:text-fg-muted [&_button]:shadow-none [&_button]:ring-0',
-          )}
-        />
-
-        <DateRangePicker
-          from={filters.from ?? ''}
-          to={filters.to ?? ''}
-          onChange={setCustomDateRange}
-        />
-
-        <Select
-          value={activeTimezone}
-          onValueChange={(val) => setFilters((prev) => ({ ...prev, timezone: val }))}
-        >
-          <SelectTrigger aria-label={t.topbar.displayTimezone} className="h-8 w-[92px] shrink-0">
-            <div className="flex items-center gap-1.5">
-              <Globe className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
-              <SelectValue>{shortTz}</SelectValue>
-            </div>
-          </SelectTrigger>
-          <SelectContent className="w-[195px]" align="end">
-            {DISPLAY_TIMEZONE_PRESETS.map((tz) => (
-              <SelectItem key={tz.value} value={tz.value}>
-                {tz.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <div className="mx-0.5 h-4 w-px bg-border" />
-
-        {/* Independent Button 1: Theme Toggle (Dark <-> Light) */}
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          onClick={toggleTheme}
-          title={theme === 'dark' ? t.topbar.switchToLight : t.topbar.switchToDark}
-          aria-label={theme === 'dark' ? t.topbar.switchToLight : t.topbar.switchToDark}
-          data-testid="theme-toggle-btn"
-        >
-          {theme === 'dark' ? (
-            <Sun className="h-3.5 w-3.5 text-amber-400" />
-          ) : (
-            <Moon className="h-3.5 w-3.5 text-indigo-600" />
-          )}
-        </Button>
-
-        {/* Independent Button 2: Language Toggle (VI <-> EN) */}
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          onClick={toggleLocale}
-          title={locale === 'vi' ? t.topbar.switchToEn : t.topbar.switchToVi}
-          aria-label={locale === 'vi' ? t.topbar.switchToEn : t.topbar.switchToVi}
-          data-testid="locale-toggle-btn"
-          className="h-8 gap-1 px-2.5"
-        >
-          <Languages className="h-3.5 w-3.5 text-fg-muted" />
-          <span className="font-num text-[11.5px] font-semibold uppercase text-fg">
-            {locale}
-          </span>
-        </Button>
-
-        {/* Refresh */}
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          title={t.topbar.refresh}
-          aria-label={t.topbar.refresh}
-          onClick={() => void triggerGlobalRefresh()}
-        >
-          <RefreshCw
-            className={cn('h-3.5 w-3.5 text-fg-secondary', isRefreshing && 'animate-spin text-indigo-500')}
+      {/* Row 2 (< md only): Smooth-scrolling Date Presets + Filter Sheet (DateRangePicker + Timezone) */}
+      <div className="flex items-center gap-2 border-t border-border px-3 py-2 md:hidden">
+        <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar">
+          <SegmentedControl
+            options={presetOptions}
+            value={datePreset === 'custom' ? ('all' as Exclude<DatePreset, 'custom'>) : datePreset}
+            onChange={applyDatePreset}
+            className={cn(
+              'w-max',
+              datePreset === 'custom' &&
+                '[&_button]:bg-transparent [&_button]:text-fg-muted [&_button]:shadow-none [&_button]:ring-0',
+            )}
           />
-        </Button>
+        </div>
+
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="relative h-9 shrink-0 gap-1.5 px-2.5 text-xs"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-fg-muted" />
+              <span>{locale === 'vi' ? 'Bộ lọc' : 'Filter'}</span>
+              {hasActiveMobileFilter && (
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true" />
+              )}
+            </Button>
+          </SheetTrigger>
+          <SheetContent>
+            <SheetHeader className="px-4 py-3.5">
+              <SheetTitle>{locale === 'vi' ? 'Bộ lọc' : 'Filters'}</SheetTitle>
+              <SheetCloseButton />
+            </SheetHeader>
+            <div className="space-y-4 px-4 py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-fg-muted">{t.topbar.customDate}</label>
+                <DateRangePicker
+                  from={filters.from ?? ''}
+                  to={filters.to ?? ''}
+                  onChange={setCustomDateRange}
+                  className="h-10 w-full justify-between"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-fg-muted">
+                  {t.topbar.displayTimezone}
+                </label>
+                <Select
+                  value={activeTimezone}
+                  onValueChange={(val) => setFilters((prev) => ({ ...prev, timezone: val }))}
+                >
+                  <SelectTrigger aria-label={t.topbar.displayTimezone} className="h-10 w-full">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+                      <SelectValue />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                    {DISPLAY_TIMEZONE_PRESETS.map((tz) => (
+                      <SelectItem key={tz.value} value={tz.value}>
+                        {tz.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
       </div>
     </header>
   );

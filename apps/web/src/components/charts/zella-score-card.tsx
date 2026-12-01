@@ -53,18 +53,18 @@ export function ZellaScoreCard({
   }, [zellaScore, t.dashboard.radarLabels]);
 
   return (
-    <Card className="flex flex-col justify-between">
-      <CardHeader className="flex flex-row items-start justify-between pb-2">
-        <div>
+    <Card className="flex min-w-0 flex-col justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
+        <div className="min-w-0">
           <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-indigo-500" />
+            <ShieldCheck className="h-4 w-4 shrink-0 text-indigo-500" />
             Zella Score · Consistency Radar
           </CardTitle>
           <CardDescription>{t.dashboard.zellaSubtitle}</CardDescription>
         </div>
 
         {!loading && zellaScore && (
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Badge variant={badgeVariant}>{localizedGrade}</Badge>
             <span className="font-num text-2xl font-bold tracking-tight text-fg">
               {zellaScore.overall}
@@ -78,8 +78,8 @@ export function ZellaScoreCard({
           <Skeleton className="h-[240px] w-full rounded-lg" />
         ) : (
           <>
-            <div className="h-[205px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-[205px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <RadarChart cx="50%" cy="52%" outerRadius="72%" data={localizedMetrics}>
                   <PolarGrid
                     stroke={isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.12)'}
@@ -115,7 +115,7 @@ export function ZellaScoreCard({
 
             <div className="grid grid-cols-5 gap-1.5 border-t border-border pt-2.5 text-center">
               {localizedMetrics.map((m) => (
-                <div key={m.key} className="rounded-md bg-subtle px-1.5 py-1.5">
+                <div key={m.key} className="min-w-0 rounded-md bg-subtle px-1 py-1.5 sm:px-1.5">
                   <p className="truncate text-[10px] text-fg-muted">{m.label}</p>
                   <p className="font-num mt-0.5 text-xs font-semibold text-fg">{m.score}</p>
                 </div>

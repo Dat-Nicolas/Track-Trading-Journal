@@ -261,10 +261,10 @@ export function TradeDetailDrawer({
   return (
     <>
       <Sheet open={Boolean(trade)} onOpenChange={(open) => !open && onClose()}>
-        <SheetContent onPaste={handlePaste} className="max-w-[580px]">
+        <SheetContent onPaste={handlePaste} className="md:max-w-[580px]">
           {trade && (
             <>
-              <SheetHeader>
+              <SheetHeader className="px-4 py-3.5 md:px-6 md:py-4">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
                     <SheetTitle className="font-num text-lg font-bold tracking-tight text-fg">
@@ -299,15 +299,15 @@ export function TradeDetailDrawer({
                 </div>
               </SheetHeader>
 
-              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
                 {/* Hero PnL & R-Multiple */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-border bg-elevated p-4">
+                  <div className="rounded-xl border border-border bg-elevated p-3.5 md:p-4">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
                       Net PnL
                     </p>
                     <p
-                      className={`font-num mt-1.5 text-2xl font-bold tracking-tight ${pnlColorClass(trade.netPnl)}`}
+                      className={`font-num mt-1.5 text-xl font-bold tracking-tight sm:text-2xl ${pnlColorClass(trade.netPnl)}`}
                     >
                       {formatCurrency(trade.netPnl, trade.accountCurrency, true)}
                     </p>
@@ -316,12 +316,12 @@ export function TradeDetailDrawer({
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-elevated p-4">
+                  <div className="rounded-xl border border-border bg-elevated p-3.5 md:p-4">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
                       R-Multiple
                     </p>
                     <p
-                      className={`font-num mt-1.5 text-2xl font-bold tracking-tight ${
+                      className={`font-num mt-1.5 text-xl font-bold tracking-tight sm:text-2xl ${
                         previewR !== null ? pnlColorClass(previewR) : 'text-fg-faint'
                       }`}
                     >
@@ -404,7 +404,7 @@ export function TradeDetailDrawer({
 
                   <div className="flex items-center gap-2">
                     <Input
-                      className="h-8 bg-surface text-xs"
+                      className="h-10 bg-surface text-base md:h-8 md:text-xs"
                       placeholder={t.trades.drawer.snapshotPlaceholder}
                       value={
                         screenshotUrl.startsWith('data:image/')
@@ -477,7 +477,7 @@ export function TradeDetailDrawer({
                     <div>
                       <label className="text-[11px] text-fg-muted">Initial Stop Loss</label>
                       <Input
-                        className="font-num mt-1 h-8 bg-surface text-xs"
+                        className="font-num mt-1 h-10 bg-surface text-base md:h-8 md:text-xs"
                         placeholder="2640.50"
                         value={initialStopLoss}
                         onChange={(e) => setInitialStopLoss(e.target.value)}
@@ -488,7 +488,7 @@ export function TradeDetailDrawer({
                         {t.trades.drawer.risk1R} ({trade.accountCurrency})
                       </label>
                       <Input
-                        className="font-num mt-1 h-8 bg-surface text-xs"
+                        className="font-num mt-1 h-10 bg-surface text-base md:h-8 md:text-xs"
                         placeholder="250.00"
                         value={initialRiskAmount}
                         onChange={(e) => setInitialRiskAmount(e.target.value)}
@@ -534,7 +534,7 @@ export function TradeDetailDrawer({
                   <div className="rounded-lg border border-border bg-subtle p-2.5">
                     <div className="flex items-center gap-2">
                       <Input
-                        className="h-8 flex-1 bg-surface text-xs"
+                        className="h-10 flex-1 bg-surface text-base md:h-8 md:text-xs"
                         placeholder={t.trades.drawer.quickTagPlaceholder}
                         value={newTagName}
                         onChange={(e) => setNewTagName(e.target.value)}
@@ -629,7 +629,7 @@ export function TradeDetailDrawer({
               </div>
 
               {/* Sticky Footer */}
-              <div className="flex items-center justify-between border-t border-border bg-sidebar px-6 py-3.5">
+              <div className="flex items-center justify-between border-t border-border bg-sidebar px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6 md:py-3.5">
                 <Button type="button" size="sm" variant="destructive" onClick={handleDelete}>
                   <Trash2 className="h-3.5 w-3.5" />
                   {t.trades.drawer.deleteTrade}

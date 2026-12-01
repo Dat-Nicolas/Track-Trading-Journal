@@ -329,7 +329,7 @@ export default function AccountsPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-indigo-500" />
+            <Link2 className="h-4 w-4 text-[var(--accent-fg)]" />
             {t.accountsPage.webhookTitle}
           </CardTitle>
           <CardDescription>
@@ -339,8 +339,8 @@ export default function AccountsPage() {
             </code>
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2.5">
-          <code className="font-num flex-1 overflow-x-auto rounded-lg border border-border bg-elevated px-3.5 py-2 text-xs text-fg">
+        <CardContent className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <code className="font-num min-w-0 flex-1 overflow-x-auto rounded-lg border border-border bg-elevated px-3.5 py-2 text-xs text-fg">
             {batchWebhookUrl}
           </code>
           <Button size="sm" variant="secondary" onClick={handleCopyWebhook}>
@@ -382,7 +382,7 @@ export default function AccountsPage() {
                       size="icon"
                       variant="ghost"
                       aria-label={`${t.accountsPage.editAccountBtn} ${acc.name}`}
-                      className="h-7 w-7 text-fg-muted opacity-70 hover:text-fg group-hover:opacity-100"
+                      className="h-9 w-9 text-fg-muted opacity-100 hover:text-fg md:h-7 md:w-7 md:opacity-70 md:group-hover:opacity-100"
                       onClick={() => openEditAccount(acc)}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -391,7 +391,7 @@ export default function AccountsPage() {
                       size="icon"
                       variant="ghost"
                       aria-label={`${t.common.delete} ${acc.name}`}
-                      className="h-7 w-7 text-fg-muted opacity-70 hover:text-loss group-hover:opacity-100"
+                      className="h-9 w-9 text-fg-muted opacity-100 hover:text-loss md:h-7 md:w-7 md:opacity-70 md:group-hover:opacity-100"
                       onClick={() => handleDeleteAccount(acc.id, acc.name)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -553,7 +553,7 @@ export default function AccountsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <TagIcon className="h-4 w-4 text-indigo-500" />
+            <TagIcon className="h-4 w-4 text-[var(--accent-fg)]" />
             {t.accountsPage.tagsTitle} ({tags.length})
           </CardTitle>
           <CardDescription>{t.accountsPage.tagsDesc}</CardDescription>
@@ -561,7 +561,7 @@ export default function AccountsPage() {
         <CardContent className="space-y-4">
           <form onSubmit={handleCreateTag} className="flex flex-wrap items-center gap-2.5">
             <Input
-              className="max-w-xs"
+              className="w-full sm:max-w-xs"
               placeholder={t.accountsPage.newTagPlaceholder}
               value={tagName}
               onChange={(e) => setTagName(e.target.value)}
@@ -576,7 +576,7 @@ export default function AccountsPage() {
                   className={cn(
                     'h-4 w-4 rounded-full transition-transform',
                     tagColor === c
-                      ? 'scale-110 ring-2 ring-indigo-500 ring-offset-1 ring-offset-surface'
+                      ? 'scale-110 ring-2 ring-ring ring-offset-1 ring-offset-surface'
                       : 'opacity-65 hover:opacity-100',
                   )}
                   style={{ backgroundColor: c }}

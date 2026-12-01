@@ -27,3 +27,6 @@ Thumbs.db
 ea/*.ex5
 ea/*.log
 !apps/web/public/downloads/*.ex5
+
+# Local BA portfolio docs
+docs/ba-portfolio/

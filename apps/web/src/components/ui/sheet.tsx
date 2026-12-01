@@ -19,11 +19,12 @@ export function SheetContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] animate-in fade-in-0" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-[540px] flex-col border-l border-border-strong bg-surface text-fg shadow-float outline-none animate-in slide-in-from-right duration-200',
+          'fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col rounded-t-2xl border-t border-border-strong bg-surface text-fg shadow-float outline-none animate-in slide-in-from-bottom duration-200 md:inset-y-0 md:left-auto md:right-0 md:top-0 md:h-full md:max-h-none md:max-w-[540px] md:rounded-none md:border-l md:border-t-0 md:slide-in-from-right',
           className,
         )}
         {...props}
       >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />
         {children}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

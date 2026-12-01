@@ -93,9 +93,9 @@ function SidebarContent() {
           aria-label={sidebarCollapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
           data-testid="sidebar-toggle-btn"
           className={cn(
-            'flex items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60',
+            'flex items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
             sidebarCollapsed
-              ? 'h-9 w-9 border border-border bg-surface text-fg-secondary shadow-card hover:border-indigo-500/50 hover:text-indigo-500'
+              ? 'h-9 w-9 border border-border bg-surface text-fg-secondary shadow-card hover:border-border-strong hover:text-fg'
               : 'h-8 w-8 text-fg-muted hover:bg-hover hover:text-fg',
           )}
         >
@@ -200,65 +200,71 @@ function SidebarContent() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { t } = usePreferences();
+  const { locale } = usePreferences();
 
   const mobileNavItems = React.useMemo(
     () => [
-      { href: '/', label: t.nav.dashboard },
-      { href: '/calendar', label: t.nav.calendar },
-      { href: '/trades', label: t.nav.trades },
-      { href: '/solo', label: t.nav.solo },
-      { href: '/import', label: t.nav.import },
-      { href: '/accounts', label: t.nav.accounts },
+      { href: '/', label: locale === 'vi' ? 'Tổng quan' : 'Home', icon: LayoutDashboard },
+      { href: '/calendar', label: locale === 'vi' ? 'Lịch' : 'Calendar', icon: CalendarDays },
+      { href: '/trades', label: locale === 'vi' ? 'Nhật ký' : 'Trades', icon: BookOpen },
+      { href: '/solo', label: 'Solo', icon: Swords },
+      { href: '/import', label: locale === 'vi' ? 'Đồng bộ' : 'Sync', icon: Upload },
+      { href: '/accounts', label: locale === 'vi' ? 'Tài khoản' : 'Accounts', icon: Wallet },
     ],
-    [t.nav],
+    [locale],
   );
 
   return (
     <TooltipProvider delayDuration={150}>
       <FilterProvider>
-        <div className="flex min-h-screen bg-canvas text-fg">
+        <div className="flex min-h-screen overflow-x-clip bg-canvas text-fg">
           <SidebarContent />
 
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Mobile Navigation Bar */}
-            <div className="flex items-center justify-between border-b border-border bg-sidebar px-3 py-2.5 md:hidden">
-              <Link href="/" className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-500 text-white">
-                  <Activity className="h-3.5 w-3.5" />
-                </div>
-                <span className="text-sm font-semibold text-fg">TrackDailyTrade</span>
-              </Link>
-              <div className="flex items-center gap-1 overflow-x-auto">
-                {mobileNavItems.map((item) => {
-                  const isActive =
-                    item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        'whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium',
-                        isActive
-                          ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                          : 'text-fg-muted hover:text-fg',
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Sticky 56px Global Topbar */}
+            {/* Sticky Global Topbar (Desktop 1-row / Mobile Header + Filter Strip) */}
             <GlobalTopbar />
 
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 lg:px-6 lg:py-6">
+            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-24 md:py-5 md:pb-6 lg:px-6 lg:py-6">
               {children}
             </main>
           </div>
         </div>
+
+        {/* Fixed Mobile Bottom Navigation Bar (< md) */}
+        <nav
+          aria-label="Mobile Navigation"
+          data-testid="mobile-bottom-nav"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-topbar/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <div className="grid grid-cols-6">
+            {mobileNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10.5px] font-medium transition-colors',
+                    isActive ? 'text-[var(--accent-fg)]' : 'text-fg-muted active:text-fg',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-7 w-10 items-center justify-center rounded-full transition-colors',
+                      isActive && 'bg-[var(--accent-bg)]',
+                    )}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <span className="truncate leading-none">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       </FilterProvider>
     </TooltipProvider>
   );

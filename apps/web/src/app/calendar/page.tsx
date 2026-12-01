@@ -20,6 +20,14 @@ function formatMonthParam(date: Date): string {
   return `${y}-${m}`;
 }
 
+function formatMobileCellPnl(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value > 0 ? '+' : value < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(1)}k`;
+  return `${sign}${Math.round(abs)}`;
+}
+
 export default function CalendarPage() {
   const router = useRouter();
   const { locale, t } = usePreferences();
@@ -193,8 +201,124 @@ export default function CalendarPage() {
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4">
-          <div className="overflow-x-auto">
+        <CardContent className="px-2.5 pt-3 md:px-5 md:pt-4">
+          {/* Mobile 7-Column Calendar Grid (< md) — zero horizontal overflow */}
+          <div className="block md:hidden" data-testid="mobile-calendar-grid">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10.5px] font-semibold uppercase tracking-wider text-fg-muted">
+              {t.calendar.weekdays.map((w) => (
+                <div key={w} className="py-1">
+                  {w}
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-1.5 space-y-2">
+              {weeks.map((week, wIdx) => {
+                const weekPnl = week.reduce((acc, cell) => {
+                  if (!cell.dateKey) return acc;
+                  const d = dayMap.get(cell.dateKey);
+                  return acc + (d ? Number(d.netPnl) : 0);
+                }, 0);
+                const weekTrades = week.reduce((acc, cell) => {
+                  if (!cell.dateKey) return acc;
+                  const d = dayMap.get(cell.dateKey);
+                  return acc + (d ? d.tradeCount : 0);
+                }, 0);
+
+                return (
+                  <div key={wIdx} className="space-y-1">
+                    <div className="grid grid-cols-7 gap-1">
+                      {week.map((cell, cIdx) => {
+                        if (!cell.dateKey) {
+                          return (
+                            <div
+                              key={cIdx}
+                              className="min-h-[56px] rounded-lg border border-dashed border-border bg-subtle opacity-45"
+                            />
+                          );
+                        }
+
+                        const summary = dayMap.get(cell.dateKey);
+                        const pnl = summary ? Number(summary.netPnl) : 0;
+
+                        if (summary) {
+                          return (
+                            <button
+                              key={cell.dateKey}
+                              type="button"
+                              onClick={() => handleDaySelect(cell.dateKey!)}
+                              className={cn(
+                                'flex min-h-[56px] flex-col justify-between rounded-lg border p-1 text-left transition-all',
+                                getCellIntensityClass(pnl),
+                              )}
+                            >
+                              <span className="font-num text-[10px] font-medium leading-none text-fg-secondary">
+                                {cell.dayNum}
+                              </span>
+                              <div className="text-right">
+                                <p
+                                  className={`font-num truncate text-[10px] font-bold leading-tight tracking-tighter ${pnlColorClass(summary.netPnl)}`}
+                                >
+                                  {formatMobileCellPnl(pnl)}
+                                </p>
+                                <p className="font-num text-[9px] leading-none text-fg-muted">
+                                  {summary.tradeCount}T
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={cell.dateKey}
+                            className="flex min-h-[56px] flex-col justify-between rounded-lg border border-border bg-subtle p-1"
+                          >
+                            <span className="font-num text-[10px] leading-none text-fg-muted">
+                              {cell.dayNum}
+                            </span>
+                            {loading ? (
+                              <Skeleton className="ml-auto h-3 w-7" />
+                            ) : (
+                              <span className="font-num text-right text-[10px] text-fg-faint">
+                                —
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-elevated px-2.5 py-1 text-[11px]">
+                      <span className="font-medium text-fg-muted">
+                        {t.calendar.weekPrefix} {wIdx + 1}
+                      </span>
+                      <div className="font-num flex items-center gap-2">
+                        <span className="text-fg-muted">
+                          {weekTrades > 0
+                            ? `${weekTrades} ${t.common.tradesCount}`
+                            : t.calendar.noTradeDay}
+                        </span>
+                        <span
+                          className={cn(
+                            'font-semibold',
+                            weekTrades > 0 ? pnlColorClass(weekPnl) : 'text-fg-faint',
+                          )}
+                        >
+                          {weekTrades > 0
+                            ? formatCurrency(weekPnl, activeAccountCurrency, true)
+                            : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Desktop 8-Column Calendar Grid (>= md) — untouched */}
+          <div className="hidden overflow-x-auto md:block">
             <div className="min-w-[700px]">
               <div className="grid grid-cols-8 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
                 {t.calendar.weekdays.map((w) => (
@@ -202,7 +326,7 @@ export default function CalendarPage() {
                     {w}
                   </div>
                 ))}
-                <div className="py-1 text-indigo-500">{t.calendar.weeklyTotal}</div>
+                <div className="py-1 text-[var(--accent-fg)]">{t.calendar.weeklyTotal}</div>
               </div>
 
               <div className="mt-2 space-y-2">
