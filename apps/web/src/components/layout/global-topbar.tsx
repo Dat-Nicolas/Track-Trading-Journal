@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  Crown,
   Globe,
   Languages,
   Moon,
@@ -42,7 +43,7 @@ import { type DatePreset, useGlobalFilters } from './filter-context';
 
 const ALL_ACCOUNTS_VAL = '__all__';
 
-export function GlobalTopbar() {
+export function GlobalTopbar({ onOpenVip }: { onOpenVip?: () => void }) {
   const {
     theme,
     toggleTheme,
@@ -159,7 +160,7 @@ export function GlobalTopbar() {
         </div>
 
         {/* Right: Desktop Filters + Shared Independent Theme, Language & Refresh Controls */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
           <div className="hidden items-center gap-1.5 md:flex">
             <SegmentedControl
               options={presetOptions}
@@ -198,6 +199,25 @@ export function GlobalTopbar() {
 
             <div className="mx-0.5 h-4 w-px bg-border" />
           </div>
+
+          {/* Mobile VIP & Community Trigger (< md only; Desktop trigger lives in Sidebar) */}
+          {onOpenVip && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={onOpenVip}
+              title={t.community.sidebarBtn}
+              aria-label={t.community.sidebarBtn}
+              data-testid="mobile-vip-btn"
+              className="h-9 min-w-[36px] gap-1 border-amber-500/35 bg-amber-500/10 px-2 text-fg hover:bg-amber-500/20 md:hidden"
+            >
+              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+              <span className="text-[11px] font-semibold leading-none">
+                {t.community.mobileBtn}
+              </span>
+            </Button>
+          )}
 
           {/* Independent Button 1: Theme Toggle (Dark <-> Light) */}
           <Button

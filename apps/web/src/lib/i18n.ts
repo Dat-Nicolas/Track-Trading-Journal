@@ -278,6 +278,44 @@ export const DICTIONARY = {
       addTagBtn: 'Thêm Tag',
       confirmDeleteTag: 'Xoá tag chiến lược',
     },
+    community: {
+      sidebarBtn: 'Cộng đồng & VIP',
+      mobileBtn: 'VIP',
+      accountsBannerTitle: 'Mở tài khoản GTC theo mã giới thiệu để vào nhóm VIP Kèo miễn phí',
+      accountsBannerCta: 'Nhận mã VIP',
+      dialogBadge: 'Cộng đồng & VIP',
+      dialogTitle: 'Tham gia Cộng đồng & Nhóm VIP',
+      dialogDesc:
+        'Kết nối cùng anh em trader, nhận kèo phân tích thực chiến và tín hiệu Bot tự động trên Telegram.',
+      step12Label: 'Bước 1–2',
+      step12Title: 'Nhóm Cộng đồng Telegram',
+      step12Desc:
+        'Trao đổi kiến thức quản trị vốn, cập nhật nhận định thị trường hằng ngày và hỗ trợ cài đặt EA.',
+      step12Cta: 'Vào nhóm Cộng đồng',
+      step3ALabel: 'Bước 3A',
+      step3ABadge: 'Miễn phí',
+      step3ATitle: 'Nhóm VIP Kèo — Miễn phí qua Mã GTC',
+      step3ADesc:
+        'Đăng ký tài khoản sàn GTC qua link, mã mời hoặc mã QR bên dưới, sau đó gửi ảnh minh chứng cho Admin để vào nhóm VIP.',
+      refLinkLabel: 'Link giới thiệu GTC',
+      refCodeLabel: 'Mã mời (Referral Code)',
+      qrAlt: 'Mã QR đăng ký tài khoản sàn GTC theo mã giới thiệu',
+      qrHint: 'Quét mã QR bằng điện thoại để mở nhanh trang đăng ký GTC.',
+      qrFallback: 'Không tải được ảnh QR. Dùng mã mời',
+      saveQrBtn: 'Lưu mã QR',
+      sendProofCta: 'Gửi ảnh minh chứng vào VIP',
+      proofMessage:
+        'Chào Admin, mình đã đăng ký tài khoản GTC theo mã giới thiệu {code}. Mình gửi ảnh minh chứng để tham gia nhóm VIP Kèo nhé!',
+      step3BLabel: 'Bước 3B',
+      step3BBadge: 'Trả phí',
+      step3BTitle: 'Nhóm VIP có Bot — Tín hiệu tự động',
+      step3BDesc:
+        'Bao gồm quyền lợi nhóm VIP Kèo kèm Bot quét tín hiệu realtime, cảnh báo điểm vào lệnh và SL/TP tự động 24/5.',
+      contactBotCta: 'Nhắn Admin tư vấn VIP Bot',
+      botMessage:
+        'Chào Admin, mình muốn tìm hiểu gói tham gia nhóm VIP có Bot tín hiệu tự động.',
+      tiktokCta: 'Follow kênh TikTok',
+    },
   },
   en: {
     nav: {
@@ -555,6 +593,45 @@ export const DICTIONARY = {
       newTagPlaceholder: 'New tag name (e.g. BB Tier 3)...',
       addTagBtn: 'Add Tag',
       confirmDeleteTag: 'Delete strategy tag',
+    },
+    community: {
+      sidebarBtn: 'Community & VIP',
+      mobileBtn: 'VIP',
+      accountsBannerTitle:
+        'Open a GTC account with our referral code to join the VIP Signals group for free',
+      accountsBannerCta: 'Get VIP Access',
+      dialogBadge: 'Community & VIP',
+      dialogTitle: 'Join Community & VIP Groups',
+      dialogDesc:
+        'Connect with active traders, receive daily trade setups, and access automated Bot signals on Telegram.',
+      step12Label: 'Step 1–2',
+      step12Title: 'Telegram Community Group',
+      step12Desc:
+        'Share risk management setups, get daily market outlook updates, and receive MT5 EA setup support.',
+      step12Cta: 'Join Community Group',
+      step3ALabel: 'Step 3A',
+      step3ABadge: 'Free',
+      step3ATitle: 'VIP Signals Group — Free via GTC Code',
+      step3ADesc:
+        'Register your GTC account using the referral link, code, or QR below, then send your confirmation screenshot to Admin.',
+      refLinkLabel: 'GTC Referral Link',
+      refCodeLabel: 'Referral Code',
+      qrAlt: 'GTC broker referral QR code',
+      qrHint: 'Scan the QR code with your phone to open GTC registration directly.',
+      qrFallback: 'QR image unavailable. Use referral code',
+      saveQrBtn: 'Save QR Code',
+      sendProofCta: 'Send Proof to Join VIP',
+      proofMessage:
+        'Hi Admin, I registered my GTC account using referral code {code}. Sending my proof screenshot to join the VIP Signals group!',
+      step3BLabel: 'Step 3B',
+      step3BBadge: 'Paid',
+      step3BTitle: 'VIP + Signal Bot — Automated Alerts',
+      step3BDesc:
+        'Includes full VIP Signals access plus a 24/5 automated signal Bot with real-time entry, SL, and TP alerts.',
+      contactBotCta: 'Message Admin for VIP Bot',
+      botMessage:
+        'Hi Admin, I would like information about joining the Paid VIP group with the automated signal Bot.',
+      tiktokCta: 'Follow on TikTok',
     },
   },
 } as const;
