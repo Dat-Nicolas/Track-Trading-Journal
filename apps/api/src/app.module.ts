@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AccountsModule } from './accounts/accounts.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AppController } from './app.controller';
+import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { IngestionModule } from './ingestion/ingestion.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -18,6 +19,7 @@ import { TradesModule } from './trades/trades.module';
     }),
     PrismaModule,
     CommonModule,
+    AuthModule,
     AccountsModule,
     TagsModule,
     TradesModule,

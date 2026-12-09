@@ -3,12 +3,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogIn, Plus, Swords, Trophy } from 'lucide-react';
+import { AlertTriangle, LogIn, Plus, Swords, Trophy, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { api, soloToken, type SoloListItemDto } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
 
 const DURATIONS = [
@@ -33,6 +34,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export default function SoloPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [list, setList] = React.useState<SoloListItemDto[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -49,6 +51,18 @@ export default function SoloPage() {
   React.useEffect(() => {
     api.getSoloList().then(setList, (e: Error) => setError(e.message));
   }, []);
+
+  React.useEffect(() => {
+    if (user?.name) {
+      setForm((f) => (f.hostName ? f : { ...f, hostName: user.name }));
+    }
+  }, [user?.name]);
+
+  React.useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 4000);
+    return () => clearTimeout(t);
+  }, [error]);
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -84,9 +98,22 @@ export default function SoloPage() {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-sm text-rose-400">
-          {error}
-        </p>
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed right-4 top-16 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border border-rose-500/35 bg-surface/95 px-3.5 py-3 text-sm text-rose-500 shadow-lg backdrop-blur-md dark:text-rose-300"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+          <span className="flex-1 leading-snug">{error}</span>
+          <button
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setError(null)}
+            className="rounded p-0.5 text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
@@ -98,7 +125,7 @@ export default function SoloPage() {
           <CardContent>
               <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
                 <Field label="Biệt danh">
-                  <Input required maxLength={40} value={form.hostName} onChange={(e) => set('hostName', e.target.value)} placeholder="VD: Đạt" />
+                  <Input required maxLength={40} value={form.hostName} onChange={(e) => set('hostName', e.target.value)} placeholder="Nhập biệt danh" />
                 </Field>
                 <Field label="Tên kèo (tuỳ chọn)">
                   <Input maxLength={100} value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="VD: Kèo vàng tối thứ 6" />

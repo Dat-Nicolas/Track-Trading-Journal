@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-export const DEFAULT_USER_EMAIL = 'trader@trackdailytrade.local';
+export const DEFAULT_USER_EMAIL = 'admin@gmail.com';
 
 @Injectable()
 export class DefaultUserService {

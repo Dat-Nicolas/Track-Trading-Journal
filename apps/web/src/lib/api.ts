@@ -1,6 +1,8 @@
 import type {
   AnalyticsBreakdownsResponse,
   AnalyticsOverview,
+  AuthResponseDto,
+  AuthUserDto,
   CalendarDaySummary,
   EquityCurveResponse,
   Platform,
@@ -9,8 +11,36 @@ import type {
   TradeSource,
 } from '@trackdailytrade/shared';
 
+export type { AuthResponseDto, AuthUserDto };
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:3005/api';
+
+const AUTH_TOKEN_KEY = 'tdt_auth_token';
+
+export const authToken = {
+  get: (): string | undefined => {
+    try {
+      return localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  set: (token: string) => {
+    try {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } catch {
+      // ignore storage errors
+    }
+  },
+  clear: () => {
+    try {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  },
+};
 
 export interface AccountDto {
   id: string;
@@ -153,10 +183,13 @@ function buildQuery(params: Record<string, string | number | string[] | undefine
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+  const bearer = authToken.get();
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       ...(init?.headers ?? {}),
     },
     cache: 'no-store',
@@ -278,6 +311,17 @@ const soloHeaders = (code: string): HeadersInit => {
 };
 
 export const api = {
+  // Authentication
+  authRegister: (body: { name: string; email: string; password: string; displayTimezone?: string }) =>
+    apiFetch<AuthResponseDto>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  authLogin: (body: { email: string; password: string }) =>
+    apiFetch<AuthResponseDto>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  authLogout: () => apiFetch<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+  authMe: () => apiFetch<AuthUserDto>('/auth/me'),
+  authUpdateProfile: (body: { name?: string; displayTimezone?: string }) =>
+    apiFetch<AuthUserDto>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),
+  authRotateWebhookKey: () => apiFetch<AuthUserDto>('/auth/rotate-webhook-key', { method: 'POST' }),
+
   // Solo 1v1 vàng
   getSoloList: () => apiFetch<SoloListItemDto[]>('/solo'),
   getSoloCandles: (interval: SoloChartInterval = '1m', limit = 240) =>

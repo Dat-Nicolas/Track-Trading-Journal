@@ -335,9 +335,12 @@ export class TradeIngestionService {
     };
   }
 
-  async getSyncLogs(accountId?: string, limit = 30) {
+  async getSyncLogs(accountId?: string, limit = 30, userId?: string) {
     return this.prisma.syncLog.findMany({
-      where: accountId ? { accountId } : undefined,
+      where: {
+        ...(accountId ? { accountId } : {}),
+        ...(userId ? { account: { userId } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: Math.min(limit, 100),
       include: {

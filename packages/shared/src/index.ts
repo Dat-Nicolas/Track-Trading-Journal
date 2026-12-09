@@ -1,4 +1,5 @@
 export * from './enums';
+export * from './auth.schema';
 export * from './capital.util';
 export * from './webhook.schema';
 export * from './trade.schema';

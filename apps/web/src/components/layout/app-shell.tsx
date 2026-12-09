@@ -2,12 +2,15 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BookOpen,
   CalendarDays,
   LayoutDashboard,
+  Loader2,
+  LogIn,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Swords,
@@ -15,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAuth } from '@/lib/auth-context';
 import { formatCurrency, pnlColorClass } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences-context';
 import { cn } from '@/lib/utils';
@@ -23,9 +27,16 @@ import { GlobalTopbar } from './global-topbar';
 
 function SidebarContent() {
   const pathname = usePathname();
-  const { t, sidebarCollapsed, toggleSidebar } = usePreferences();
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const { t, locale, sidebarCollapsed, toggleSidebar } = usePreferences();
   const { selectedAccount, activeAccountCurrency, totalPortfolioEquity, totalPortfolioNetPnl } =
     useGlobalFilters();
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/login');
+  };
 
   const navGroups = React.useMemo(
     () => [
@@ -160,38 +171,108 @@ function SidebarContent() {
         ))}
       </nav>
 
-      {/* Footer: Clean Account Equity Summary */}
-      <div className="border-t border-border p-3">
+      {/* Footer: Clean Account Equity Summary + User Identity */}
+      <div className="space-y-2.5 border-t border-border p-3">
         {sidebarCollapsed ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Link
-                href="/accounts"
-                className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-fg-secondary shadow-card transition-colors hover:border-border-strong hover:text-fg"
-              >
-                <Wallet className="h-4 w-4 text-indigo-500" />
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              {selectedAccount ? selectedAccount.name : t.nav.portfolioEquity}:{' '}
-              {formatCurrency(equityValue, activeAccountCurrency)}
-            </TooltipContent>
-          </Tooltip>
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  href="/accounts"
+                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-fg-secondary shadow-card transition-colors hover:border-border-strong hover:text-fg"
+                >
+                  <Wallet className="h-4 w-4 text-indigo-500" />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {selectedAccount ? selectedAccount.name : t.nav.portfolioEquity}:{' '}
+                {formatCurrency(equityValue, activeAccountCurrency)}
+              </TooltipContent>
+            </Tooltip>
+
+            {user ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    aria-label={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                    className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition-colors hover:border-border-strong hover:text-loss"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  {user.name} · {locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href="/login"
+                    aria-label={locale === 'vi' ? 'Đăng nhập' : 'Sign in'}
+                    className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+                  >
+                    <LogIn className="h-4 w-4" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  {locale === 'vi' ? 'Đăng nhập' : 'Sign in'}
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </>
         ) : (
-          <div className="rounded-xl border border-border bg-surface p-3 shadow-card">
-            <div className="flex items-center justify-between">
-              <span className="truncate text-[11px] font-medium text-fg-muted">
-                {selectedAccount ? selectedAccount.name : t.nav.portfolioEquity}
-              </span>
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-            </div>
-            <p className="font-num mt-1 text-[15px] font-semibold text-fg">
-              {formatCurrency(equityValue, activeAccountCurrency)}
-            </p>
-            <p className={cn('font-num mt-0.5 text-[11px]', pnlColorClass(pnlValue))}>
-              {formatCurrency(pnlValue, activeAccountCurrency, true)} Net PnL
-            </p>
-          </div>
+          <>
+            {user && (
+              <div className="rounded-xl border border-border bg-surface p-3 shadow-card">
+                <div className="flex items-center justify-between">
+                  <span className="truncate text-[11px] font-medium text-fg-muted">
+                    {selectedAccount ? selectedAccount.name : t.nav.portfolioEquity}
+                  </span>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                </div>
+                <p className="font-num mt-1 text-[15px] font-semibold text-fg">
+                  {formatCurrency(equityValue, activeAccountCurrency)}
+                </p>
+                <p className={cn('font-num mt-0.5 text-[11px]', pnlColorClass(pnlValue))}>
+                  {formatCurrency(pnlValue, activeAccountCurrency, true)} Net PnL
+                </p>
+              </div>
+            )}
+
+            {user ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-2.5 py-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-[11px] font-semibold uppercase text-[var(--accent-fg)]">
+                    {user.name.slice(0, 1)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-fg">{user.name}</p>
+                    <p className="truncate text-[10.5px] text-fg-muted">{user.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  title={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                  aria-label={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-hover hover:text-loss"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-fg transition-colors hover:border-border-strong hover:bg-hover"
+              >
+                <LogIn className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+                {locale === 'vi' ? 'Đăng nhập / Đăng ký' : 'Sign in / Register'}
+              </Link>
+            )}
+          </>
         )}
       </div>
     </aside>
@@ -200,7 +281,18 @@ function SidebarContent() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading } = useAuth();
   const { locale } = usePreferences();
+
+  const isAuthPage = pathname === '/login' || pathname === '/register';
+  const isPublicRoute = isAuthPage || pathname === '/solo' || pathname.startsWith('/solo/');
+
+  React.useEffect(() => {
+    if (!loading && !user && !isPublicRoute) {
+      router.replace('/login');
+    }
+  }, [loading, user, isPublicRoute, router]);
 
   const mobileNavItems = React.useMemo(
     () => [
@@ -213,6 +305,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ],
     [locale],
   );
+
+  if (isAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (!isPublicRoute && (loading || !user)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-fg">
+        <div className="flex items-center gap-2.5 text-sm text-fg-muted">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-fg)]" />
+          <span>{locale === 'vi' ? 'Đang kiểm tra phiên đăng nhập...' : 'Checking session...'}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <TooltipProvider delayDuration={150}>

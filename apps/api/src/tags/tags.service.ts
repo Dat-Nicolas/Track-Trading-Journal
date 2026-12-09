@@ -11,10 +11,10 @@ export class TagsService {
     private readonly defaultUser: DefaultUserService,
   ) {}
 
-  async findAll() {
-    const user = await this.defaultUser.getDefaultUser();
+  async findAll(userId?: string) {
+    const resolvedUserId = userId ?? (await this.defaultUser.getDefaultUser()).id;
     const tags = await this.prisma.tag.findMany({
-      where: { userId: user.id },
+      where: { userId: resolvedUserId },
       orderBy: { name: 'asc' },
       include: {
         _count: {
@@ -32,13 +32,13 @@ export class TagsService {
     }));
   }
 
-  async create(input: CreateTagInput) {
-    const user = await this.defaultUser.getDefaultUser();
+  async create(input: CreateTagInput, userId?: string) {
+    const resolvedUserId = userId ?? (await this.defaultUser.getDefaultUser()).id;
 
     try {
       const tag = await this.prisma.tag.create({
         data: {
-          userId: user.id,
+          userId: resolvedUserId,
           name: input.name,
           color: input.color,
         },
@@ -58,9 +58,9 @@ export class TagsService {
     }
   }
 
-  async update(id: string, input: UpdateTagInput) {
+  async update(id: string, input: UpdateTagInput, userId?: string) {
     const existing = await this.prisma.tag.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || (userId && existing.userId !== userId)) {
       throw new NotFoundException(`Tag ${id} not found`);
     }
 
@@ -86,9 +86,9 @@ export class TagsService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId?: string) {
     const existing = await this.prisma.tag.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || (userId && existing.userId !== userId)) {
       throw new NotFoundException(`Tag ${id} not found`);
     }
     await this.prisma.tag.delete({ where: { id } });

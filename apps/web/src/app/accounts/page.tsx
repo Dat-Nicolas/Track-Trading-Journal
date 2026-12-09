@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check, Copy, Link2, Pencil, Plus, Tag as TagIcon, Trash2, Wallet } from 'lucide-react';
+import { Check, Copy, Link2, Pencil, Plus, RefreshCw, Tag as TagIcon, Trash2, Wallet } from 'lucide-react';
 import { normalizeDecimalString } from '@trackdailytrade/shared';
 import { useGlobalFilters } from '@/components/layout/filter-context';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { api, API_BASE_URL, type AccountDto } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import {
   BROKER_TIMEZONE_PRESETS,
   DISPLAY_TIMEZONE_PRESETS,
@@ -35,7 +36,8 @@ import { cn } from '@/lib/utils';
 const TAG_SWATCHES = ['#10B981', '#6366F1', '#8B5CF6', '#3B82F6', '#F59E0B', '#F43F5E', '#06B6D4'];
 
 export default function AccountsPage() {
-  const { t } = usePreferences();
+  const { t, locale } = usePreferences();
+  const { user, rotateWebhookKey } = useAuth();
   const { accounts, tags, refreshReferences } = useGlobalFilters();
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -62,9 +64,13 @@ export default function AccountsPage() {
   const [savingTag, setSavingTag] = React.useState(false);
 
   const [copiedUrl, setCopiedUrl] = React.useState(false);
+  const [rotatingKey, setRotatingKey] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const batchWebhookUrl = `${API_BASE_URL.replace('localhost', '127.0.0.1')}/webhooks/mt5/batch`;
+  const baseWebhookUrl = `${API_BASE_URL.replace('localhost', '127.0.0.1')}/webhooks/mt5/batch`;
+  const batchWebhookUrl = user?.webhookKey
+    ? `${baseWebhookUrl}?key=${encodeURIComponent(user.webhookKey)}`
+    : baseWebhookUrl;
 
   const handleCopyWebhook = async () => {
     try {
@@ -73,6 +79,23 @@ export default function AccountsPage() {
       setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
       // ignore
+    }
+  };
+
+  const handleRotateKey = async () => {
+    const confirmMsg =
+      locale === 'vi'
+        ? 'Đổi khóa Webhook sẽ vô hiệu hóa URL cũ đang gắn trên MT5 EA. Bạn chắc chắn muốn đổi?'
+        : 'Rotating your Webhook key will invalidate the previous URL configured in MT5 EA. Continue?';
+    if (!window.confirm(confirmMsg)) return;
+    setRotatingKey(true);
+    setError(null);
+    try {
+      await rotateWebhookKey();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to rotate webhook key');
+    } finally {
+      setRotatingKey(false);
     }
   };
 
@@ -351,6 +374,17 @@ export default function AccountsPage() {
             )}
             {copiedUrl ? t.accountsPage.copiedUrl : t.accountsPage.copyUrl}
           </Button>
+          {user && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={rotatingKey}
+              onClick={() => void handleRotateKey()}
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', rotatingKey && 'animate-spin')} />
+              {locale === 'vi' ? 'Đổi khóa' : 'Rotate key'}
+            </Button>
+          )}
         </CardContent>
       </Card>
 

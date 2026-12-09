@@ -24,6 +24,7 @@ import {
   type SoloParticipantDto,
   type SoloScoreboardDto,
 } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 
 interface LiveTick {
   price: number;
@@ -300,45 +301,54 @@ function GoldChart({
   }, [price, tfSeconds, disposedRef]);
 
   // Vẽ đường Entry / SL / TP của các lệnh đang mở của CHÍNH MÌNH
+  // Chỉ vẽ lại khi danh sách lệnh đang mở thực sự thay đổi (tránh xóa/vẽ lại mỗi lần poll 1-2s gây giật chart)
+  const openPositions = React.useMemo(
+    () => (me?.positions ?? []).filter((p) => !p.closeTime),
+    [me?.positions],
+  );
+  const openPositionsSig = openPositions
+    .map((p) => `${p.id}:${p.side}:${p.lots}:${p.entryPrice}:${p.stopLoss ?? ''}:${p.takeProfit ?? ''}`)
+    .join('|');
+  const openPositionsRef = React.useRef(openPositions);
+  openPositionsRef.current = openPositions;
+
   React.useEffect(() => {
     const s = series.current;
-    if (!s || !me || disposedRef.current) return;
-    const lines = me.positions
-      .filter((p) => !p.closeTime)
-      .flatMap((p) => [
-        s.createPriceLine({
-          price: +p.entryPrice,
-          color: '#60A5FA',
-          lineWidth: 1,
-          lineStyle: LineStyle.Dotted,
-          axisLabelVisible: true,
-          title: `${p.side} ${p.lots}`,
-        }),
-        ...(p.stopLoss
-          ? [
-              s.createPriceLine({
-                price: +p.stopLoss,
-                color: '#F43F5E',
-                lineWidth: 1,
-                lineStyle: LineStyle.Dashed,
-                axisLabelVisible: true,
-                title: 'SL',
-              }),
-            ]
-          : []),
-        ...(p.takeProfit
-          ? [
-              s.createPriceLine({
-                price: +p.takeProfit,
-                color: '#10B981',
-                lineWidth: 1,
-                lineStyle: LineStyle.Dashed,
-                axisLabelVisible: true,
-                title: 'TP',
-              }),
-            ]
-          : []),
-      ]);
+    if (!s || disposedRef.current) return;
+    const lines = openPositionsRef.current.flatMap((p) => [
+      s.createPriceLine({
+        price: +p.entryPrice,
+        color: '#60A5FA',
+        lineWidth: 1,
+        lineStyle: LineStyle.Dotted,
+        axisLabelVisible: true,
+        title: `${p.side} ${p.lots}`,
+      }),
+      ...(p.stopLoss
+        ? [
+            s.createPriceLine({
+              price: +p.stopLoss,
+              color: '#F43F5E',
+              lineWidth: 1,
+              lineStyle: LineStyle.Dashed,
+              axisLabelVisible: true,
+              title: 'SL',
+            }),
+          ]
+        : []),
+      ...(p.takeProfit
+        ? [
+            s.createPriceLine({
+              price: +p.takeProfit,
+              color: '#10B981',
+              lineWidth: 1,
+              lineStyle: LineStyle.Dashed,
+              axisLabelVisible: true,
+              title: 'TP',
+            }),
+          ]
+        : []),
+    ]);
     return () => {
       if (disposedRef.current) return;
       lines.forEach((l) => {
@@ -349,7 +359,7 @@ function GoldChart({
         }
       });
     };
-  }, [me, chart, disposedRef]);
+  }, [openPositionsSig, chart, disposedRef]);
 
   return (
     <div className="relative w-full">
@@ -370,7 +380,13 @@ function GoldChart({
   );
 }
 
-function DualCurve({ players, isDark }: { players: SoloParticipantDto[]; isDark: boolean }) {
+const DualCurve = React.memo(function DualCurve({
+  players,
+  isDark,
+}: {
+  players: SoloParticipantDto[];
+  isDark: boolean;
+}) {
   const ref = React.useRef<HTMLDivElement | null>(null);
   const { chart, disposedRef } = useChart(ref, 240, isDark, true);
   const seriesRef = React.useRef<Array<ISeriesApi<'Line'>>>([]);
@@ -433,9 +449,9 @@ function DualCurve({ players, isDark }: { players: SoloParticipantDto[]; isDark:
       aria-label="Biểu đồ % ROI của 2 người chơi"
     />
   );
-}
+});
 
-function PlayerCard({
+const PlayerCard = React.memo(function PlayerCard({
   p,
   color,
   badge,
@@ -493,7 +509,7 @@ function PlayerCard({
       </div>
     </div>
   );
-}
+});
 
 function OrderPanel({
   code,
@@ -616,6 +632,7 @@ function OrderPanel({
 export default function SoloRoomPage() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
+  const { user } = useAuth();
   const { theme } = usePreferences();
   const isDark = theme === 'dark';
 
@@ -623,8 +640,20 @@ export default function SoloRoomPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
   const [clockSkew, setClockSkew] = React.useState(0);
-  const [joinName, setJoinName] = React.useState('');
+  const [joinName, setJoinName] = React.useState(() => user?.name ?? '');
   const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (user?.name) {
+      setJoinName((prev) => prev || user.name);
+    }
+  }, [user?.name]);
+
+  React.useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 4000);
+    return () => clearTimeout(t);
+  }, [error]);
   const [bulkBusy, setBulkBusy] = React.useState<'ALL' | 'PROFIT' | 'LOSS' | null>(null);
   const [interval, setIntervalState] = React.useState<SoloChartInterval>('1m');
   const [orderTab, setOrderTab] = React.useState<'OPEN' | 'CLOSED' | 'ALL'>('OPEN');
@@ -830,15 +859,22 @@ export default function SoloRoomPage() {
       </div>
 
       {error && (
-        <p
+        <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-sm text-rose-400"
+          aria-live="assertive"
+          className="fixed right-4 top-16 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border border-rose-500/35 bg-surface/95 px-3.5 py-3 text-sm text-rose-500 shadow-lg backdrop-blur-md dark:text-rose-300"
         >
-          {error}
-          <button type="button" aria-label="Đóng thông báo" onClick={() => setError(null)}>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+          <span className="flex-1 leading-snug">{error}</span>
+          <button
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setError(null)}
+            className="rounded p-0.5 text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+          >
             <X className="h-4 w-4" />
           </button>
-        </p>
+        </div>
       )}
 
       {data.status === 'WAITING' && (
@@ -853,13 +889,13 @@ export default function SoloRoomPage() {
                 <span className="font-num rounded bg-hover px-2 py-0.5 tracking-[0.3em] text-fg">
                   {data.code}
                 </span>{' '}
-                hoặc link cho bạn.
+                cho bạn.
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => navigator.clipboard?.writeText(window.location.href)}
+                  onClick={() => navigator.clipboard?.writeText(data.code)}
                 >
-                  <Copy className="h-3.5 w-3.5" /> Copy link
+                  <Copy className="h-3.5 w-3.5" /> Copy mã phòng
                 </Button>
                 <Button size="sm" variant="destructive" onClick={handleCancel}>
                   Huỷ phòng
@@ -872,7 +908,7 @@ export default function SoloRoomPage() {
                   maxLength={40}
                   value={joinName}
                   onChange={(e) => setJoinName(e.target.value)}
-                  placeholder="Biệt danh của bạn, VD: Quang Anh"
+                  placeholder="Nhập biệt danh"
                   className="max-w-xs"
                 />
                 <Button type="submit" disabled={busy}>
@@ -918,7 +954,7 @@ export default function SoloRoomPage() {
                 <span>XAU/USD</span>
                 <span
                   className={cn(
-                    'font-num text-base font-bold transition-colors duration-150',
+                    'font-num inline-block min-w-[74px] text-base font-bold transition-colors duration-150',
                     activeTick.dir === 'up'
                       ? 'text-emerald-400'
                       : activeTick.dir === 'down'

@@ -18,10 +18,10 @@ export class AccountsService {
     private readonly defaultUser: DefaultUserService,
   ) {}
 
-  async findAll() {
-    const user = await this.defaultUser.getDefaultUser();
+  async findAll(userId?: string) {
+    const resolvedUserId = userId ?? (await this.defaultUser.getDefaultUser()).id;
     const accounts = await this.prisma.tradingAccount.findMany({
-      where: { userId: user.id },
+      where: { userId: resolvedUserId },
       orderBy: { createdAt: 'asc' },
       include: {
         _count: {
@@ -72,12 +72,12 @@ export class AccountsService {
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, userId?: string) {
     const account = await this.prisma.tradingAccount.findUnique({
       where: { id },
       include: { _count: { select: { trades: true } } },
     });
-    if (!account) {
+    if (!account || (userId && account.userId !== userId)) {
       throw new NotFoundException(`TradingAccount ${id} not found`);
     }
 
@@ -103,13 +103,13 @@ export class AccountsService {
     };
   }
 
-  async create(input: CreateAccountInput) {
-    const user = await this.defaultUser.getDefaultUser();
+  async create(input: CreateAccountInput, userId?: string) {
+    const resolvedUserId = userId ?? (await this.defaultUser.getDefaultUser()).id;
 
     try {
       const created = await this.prisma.tradingAccount.create({
         data: {
-          userId: user.id,
+          userId: resolvedUserId,
           name: input.name,
           broker: input.broker ?? null,
           platform: input.platform as Platform,
@@ -137,8 +137,8 @@ export class AccountsService {
     }
   }
 
-  async update(id: string, input: UpdateAccountInput) {
-    await this.findOne(id);
+  async update(id: string, input: UpdateAccountInput, userId?: string) {
+    await this.findOne(id, userId);
 
     try {
       await this.prisma.tradingAccount.update({
@@ -159,7 +159,7 @@ export class AccountsService {
         },
       });
 
-      return this.findOne(id);
+      return this.findOne(id, userId);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new ConflictException('Another account with this platform & accountNumber exists');
@@ -168,8 +168,8 @@ export class AccountsService {
     }
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, userId?: string) {
+    await this.findOne(id, userId);
     await this.prisma.tradingAccount.delete({ where: { id } });
     return { deleted: true, id };
   }
@@ -179,6 +179,8 @@ export class AccountsService {
    * and persist live `initialCapital` / `accountBalance` / `accountEquity` per account cleanly.
    */
   async findOrCreateByMt5AccountNumber(params: {
+    userId?: string;
+    displayTimezone?: string;
     accountNumber: string;
     broker?: string;
     currency?: string;
@@ -187,7 +189,10 @@ export class AccountsService {
     accountBalance?: string | null;
     accountEquity?: string | null;
   }) {
-    const user = await this.defaultUser.getDefaultUser();
+    const resolvedUser = params.userId
+      ? { id: params.userId, displayTimezone: params.displayTimezone ?? 'Asia/Ho_Chi_Minh' }
+      : await this.defaultUser.getDefaultUser();
+    const user = resolvedUser;
     const existing = await this.prisma.tradingAccount.findUnique({
       where: {
         userId_platform_accountNumber: {

@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { aggregatePortfolioCapital } from '@trackdailytrade/shared';
 import { api, type AccountDto, type GlobalFilterParams, type TagDto } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 
 export type DatePreset = '7d' | '30d' | '90d' | 'ytd' | 'all' | 'custom';
 
@@ -50,6 +51,7 @@ function toYmd(date: Date): string {
 const FilterContext = React.createContext<FilterContextValue | null>(null);
 
 export function FilterProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [accounts, setAccounts] = React.useState<AccountDto[]>([]);
   const [tags, setTags] = React.useState<TagDto[]>([]);
   const [symbols, setSymbols] = React.useState<string[]>([]);
@@ -90,6 +92,14 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
   }, [filters.accountId, hasHydratedAccount]);
 
   const refreshReferences = React.useCallback(async () => {
+    if (!user) {
+      setAccounts([]);
+      setTags([]);
+      setSymbols([]);
+      setHasLoadedAccounts(false);
+      setLoadingRefs(false);
+      return;
+    }
     setLoadingRefs(true);
     try {
       const [accs, tgs, syms] = await Promise.all([
@@ -106,7 +116,7 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoadingRefs(false);
     }
-  }, [filters.accountId]);
+  }, [filters.accountId, user]);
 
   React.useEffect(() => {
     void refreshReferences();

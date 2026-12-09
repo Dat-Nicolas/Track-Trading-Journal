@@ -45,6 +45,8 @@ model User {
   id              String           @id @default(cuid())
   email           String           @unique
   name            String
+  passwordHash    String?
+  webhookKey      String           @unique @default(cuid())
   displayTimezone String           @default("Asia/Ho_Chi_Minh")
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
