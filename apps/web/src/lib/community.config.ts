@@ -5,9 +5,9 @@ export const COMMUNITY_CONFIG = {
     'https://web.mygtc.app/login/register?ref=130230761',
   qrImagePath: '/gtc-ref-qr.png',
   telegramCommunityUrl:
-    process.env.NEXT_PUBLIC_TELE_COMMUNITY_URL || 'https://t.me/REPLACE_COMMUNITY',
+    process.env.NEXT_PUBLIC_TELE_COMMUNITY_URL || 'https://t.me/+0fPakRclS9o3ODhl',
   telegramAdminUsername:
-    process.env.NEXT_PUBLIC_TELE_ADMIN || 'REPLACE_ADMIN',
+    process.env.NEXT_PUBLIC_TELE_ADMIN || 'MasterQuanh',
   tiktokUrl:
     process.env.NEXT_PUBLIC_TIKTOK_URL || 'https://www.tiktok.com/@REPLACE_TIKTOK',
 } as const;
