@@ -3,12 +3,12 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, LogIn, Plus, Swords, Trophy, X } from 'lucide-react';
+import { AlertTriangle, LogIn, Plus, Swords, Trophy, Users, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { api, soloToken, type SoloListItemDto } from '@/lib/api';
+import { api, soloToken, type SoloListItemDto, type SoloMode } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +22,14 @@ const DURATIONS = [
   { label: '1 tháng', minutes: 43200 },
 ];
 
+const FFA_COUNTS = [2, 3, 4, 5, 6, 8, 10];
+
 const STATUS_LABEL = { WAITING: 'Đang chờ', ACTIVE: 'Đang đấu', COMPLETED: 'Đã chốt' } as const;
+
+function modeBadgeLabel(c: Pick<SoloListItemDto, 'mode' | 'maxPlayers' | 'teamSize'>) {
+  if (c.mode === 'TEAM') return `${c.teamSize}v${c.teamSize}`;
+  return c.maxPlayers === 2 ? '1v1' : `1v${c.maxPlayers - 1}`;
+}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -40,9 +47,22 @@ export default function SoloPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [joinCode, setJoinCode] = React.useState('');
-  const [form, setForm] = React.useState({
+  const [form, setForm] = React.useState<{
+    hostName: string;
+    title: string;
+    mode: SoloMode;
+    maxPlayers: number;
+    teamSize: number;
+    durationMinutes: number;
+    startingCapital: string;
+    stakeAmount: string;
+    stakeUnit: string;
+  }>({
     hostName: '',
     title: '',
+    mode: 'FFA',
+    maxPlayers: 2,
+    teamSize: 1,
     durationMinutes: 60,
     startingCapital: '1000',
     stakeAmount: '2',
@@ -65,7 +85,23 @@ export default function SoloPage() {
     return () => clearTimeout(t);
   }, [error]);
 
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
+    setForm((f) => ({ ...f, [k]: v }));
+
+  const selectFormat = (preset: 'FFA' | '2V2' | '3V3') => {
+    if (preset === '2V2') {
+      setForm((f) => ({ ...f, mode: 'TEAM', teamSize: 2, maxPlayers: 4 }));
+    } else if (preset === '3V3') {
+      setForm((f) => ({ ...f, mode: 'TEAM', teamSize: 3, maxPlayers: 6 }));
+    } else {
+      setForm((f) => ({
+        ...f,
+        mode: 'FFA',
+        teamSize: 1,
+        maxPlayers: f.mode === 'FFA' ? f.maxPlayers : 2,
+      }));
+    }
+  };
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -91,10 +127,10 @@ export default function SoloPage() {
     <div className="space-y-5">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-fg">
-          <Swords className="h-5 w-5 text-indigo-500" /> Solo Trading 1v1
+          <Swords className="h-5 w-5 text-indigo-500" /> Solo &amp; Team Trading
         </h1>
         <p className="mt-1 text-sm text-fg-muted">
-          Đánh vàng (XAU/USD) giá thật realtime bằng tiền demo, cùng vốn, cùng khung giờ — ai % ROI cao hơn thì thắng kèo. App chỉ ghi sổ cược.
+          Đánh vàng (XAU/USD) giá thật realtime bằng tiền demo — hỗ trợ đấu tự do 1 vs N hoặc đấu đội 2v2, 3v3. Hết giờ ai / đội nào % ROI cao hơn thì thắng.
         </p>
       </div>
 
@@ -121,52 +157,151 @@ export default function SoloPage() {
         <Card>
           <CardHeader>
             <CardTitle>Tạo kèo mới</CardTitle>
-            <CardDescription>Tạo xong gửi mã 6 ký tự cho bạn. Bạn vào phòng là bắt đầu tính giờ, hết giờ tự đóng hết lệnh.</CardDescription>
+            <CardDescription>
+              Tạo xong gửi mã 6 ký tự cho bạn bè. Đủ người phòng tự chạy (hoặc chủ phòng bấm bắt đầu sớm).
+            </CardDescription>
           </CardHeader>
           <CardContent>
-              <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
-                <Field label="Biệt danh">
-                  <Input required maxLength={40} value={form.hostName} onChange={(e) => set('hostName', e.target.value)} placeholder="Nhập biệt danh" />
-                </Field>
-                <Field label="Tên kèo (tuỳ chọn)">
-                  <Input maxLength={100} value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="VD: Kèo vàng tối thứ 6" />
-                </Field>
-                <Field label="Vốn demo mỗi người (USD)">
-                  <Input required inputMode="decimal" value={form.startingCapital} onChange={(e) => set('startingCapital', e.target.value)} />
-                </Field>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <span className="text-xs font-medium text-fg-muted">Thời gian đấu</span>
-                  <div className="flex flex-wrap gap-2">
-                    {DURATIONS.map((d) => (
+            <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
+              <Field label="Biệt danh">
+                <Input
+                  required
+                  maxLength={40}
+                  value={form.hostName}
+                  onChange={(e) => set('hostName', e.target.value)}
+                  placeholder="Nhập biệt danh"
+                />
+              </Field>
+              <Field label="Tên kèo (tuỳ chọn)">
+                <Input
+                  maxLength={100}
+                  value={form.title}
+                  onChange={(e) => set('title', e.target.value)}
+                  placeholder="VD: Kèo vàng tối thứ 6"
+                />
+              </Field>
+
+              {/* Chế độ đấu: 1 vs N / Team 2v2 / Team 3v3 */}
+              <div className="space-y-2 sm:col-span-2">
+                <span className="text-xs font-medium text-fg-muted">Chế độ đấu</span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={form.mode === 'FFA'}
+                    onClick={() => selectFormat('FFA')}
+                    className={cn(
+                      'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors',
+                      form.mode === 'FFA'
+                        ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-200'
+                        : 'border-border text-fg-muted hover:text-fg',
+                    )}
+                  >
+                    <Swords className="h-3.5 w-3.5" />1 vs N (Tự do)
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={form.mode === 'TEAM' && form.teamSize === 2}
+                    onClick={() => selectFormat('2V2')}
+                    className={cn(
+                      'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors',
+                      form.mode === 'TEAM' && form.teamSize === 2
+                        ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-200'
+                        : 'border-border text-fg-muted hover:text-fg',
+                    )}
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    Team 2 vs 2
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={form.mode === 'TEAM' && form.teamSize === 3}
+                    onClick={() => selectFormat('3V3')}
+                    className={cn(
+                      'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors',
+                      form.mode === 'TEAM' && form.teamSize === 3
+                        ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-200'
+                        : 'border-border text-fg-muted hover:text-fg',
+                    )}
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    Team 3 vs 3
+                  </button>
+                </div>
+
+                {form.mode === 'FFA' && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="mr-1 text-xs text-fg-muted">Số người (mặc định 2):</span>
+                    {FFA_COUNTS.map((n) => (
                       <button
-                        key={d.minutes}
+                        key={n}
                         type="button"
-                        aria-pressed={form.durationMinutes === d.minutes}
-                        onClick={() => set('durationMinutes', d.minutes)}
+                        aria-pressed={form.maxPlayers === n}
+                        onClick={() => set('maxPlayers', n)}
                         className={cn(
-                          'h-8 rounded-md border px-3 text-xs font-medium transition-colors',
-                          form.durationMinutes === d.minutes
-                            ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-500 dark:text-indigo-200'
+                          'font-num h-7 min-w-[36px] rounded-md border px-2 text-xs font-medium transition-colors',
+                          form.maxPlayers === n
+                            ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-200'
                             : 'border-border text-fg-muted hover:text-fg',
                         )}
                       >
-                        {d.label}
+                        {n === 2 ? '2 (1v1)' : `${n} người`}
                       </button>
                     ))}
                   </div>
+                )}
+              </div>
+
+              <Field label="Vốn demo mỗi người (USD)">
+                <Input
+                  required
+                  inputMode="decimal"
+                  value={form.startingCapital}
+                  onChange={(e) => set('startingCapital', e.target.value)}
+                />
+              </Field>
+              <div className="space-y-1.5 sm:col-span-2">
+                <span className="text-xs font-medium text-fg-muted">Thời gian đấu</span>
+                <div className="flex flex-wrap gap-2">
+                  {DURATIONS.map((d) => (
+                    <button
+                      key={d.minutes}
+                      type="button"
+                      aria-pressed={form.durationMinutes === d.minutes}
+                      onClick={() => set('durationMinutes', d.minutes)}
+                      className={cn(
+                        'h-8 rounded-md border px-3 text-xs font-medium transition-colors',
+                        form.durationMinutes === d.minutes
+                          ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-500 dark:text-indigo-200'
+                          : 'border-border text-fg-muted hover:text-fg',
+                      )}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
                 </div>
-                <Field label="Mức cược">
-                  <Input required inputMode="decimal" value={form.stakeAmount} onChange={(e) => set('stakeAmount', e.target.value)} />
-                </Field>
-                <Field label="Đơn vị cược">
-                  <Input required maxLength={20} value={form.stakeUnit} onChange={(e) => set('stakeUnit', e.target.value)} />
-                </Field>
-                <div className="sm:col-span-2">
-                  <Button type="submit" disabled={busy}>
-                    <Plus className="h-4 w-4" /> Tạo phòng
-                  </Button>
-                </div>
-              </form>
+              </div>
+              <Field label="Mức cược">
+                <Input
+                  required
+                  inputMode="decimal"
+                  value={form.stakeAmount}
+                  onChange={(e) => set('stakeAmount', e.target.value)}
+                />
+              </Field>
+              <Field label="Đơn vị cược">
+                <Input
+                  required
+                  maxLength={20}
+                  value={form.stakeUnit}
+                  onChange={(e) => set('stakeUnit', e.target.value)}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <Button type="submit" disabled={busy}>
+                  <Plus className="h-4 w-4" /> Tạo phòng
+                </Button>
+              </div>
+            </form>
           </CardContent>
         </Card>
 
@@ -201,19 +336,47 @@ export default function SoloPage() {
           {list.length === 0 && <p className="text-sm text-fg-muted">Chưa có kèo nào.</p>}
           {list.map((c) => {
             const winner = c.participants.find((p) => p.id === c.winnerId);
+            const playersSummary =
+              c.mode === 'TEAM'
+                ? `${c.participants
+                    .filter((p) => p.team === 1)
+                    .map((p) => p.displayName)
+                    .join(', ') || 'Team A'} vs ${c.participants
+                    .filter((p) => p.team === 2)
+                    .map((p) => p.displayName)
+                    .join(', ') || 'Team B'}`
+                : c.participants.map((p) => p.displayName).join(' vs ') || '—';
+
+            const resultLabel =
+              c.mode === 'TEAM'
+                ? c.winnerTeam === 1
+                  ? 'Team A'
+                  : c.winnerTeam === 2
+                    ? 'Team B'
+                    : 'Hoà'
+                : winner
+                  ? winner.displayName
+                  : 'Hoà';
+
             return (
               <Link
                 key={c.code}
                 href={`/solo/${c.code}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-border-strong"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-border-strong"
               >
                 <span className="font-num font-semibold text-fg">#{c.code}</span>
-                <Badge variant={c.status === 'ACTIVE' ? 'profit' : 'secondary'}>{STATUS_LABEL[c.status]}</Badge>
-                <span className="text-fg-secondary">{c.participants.map((p) => p.displayName).join(' vs ') || '—'}</span>
-                <span className="text-fg-muted">Vốn ${Number(c.startingCapital).toLocaleString()} · Cược {Number(c.stakeAmount)} {c.stakeUnit}</span>
+                <Badge variant="default">{modeBadgeLabel(c)}</Badge>
+                <Badge variant={c.status === 'ACTIVE' ? 'profit' : 'secondary'}>
+                  {STATUS_LABEL[c.status]} · {c.participants.length}/{c.maxPlayers}
+                </Badge>
+                <span className="text-fg-secondary">{playersSummary}</span>
+                <span className="text-fg-muted">
+                  Vốn ${Number(c.startingCapital).toLocaleString()} · Cược {Number(c.stakeAmount)}{' '}
+                  {c.stakeUnit}
+                </span>
                 {c.status === 'COMPLETED' && (
                   <span className="ml-auto flex items-center gap-1 text-amber-500 dark:text-amber-300">
-                    <Trophy className="h-3.5 w-3.5" /> {winner ? winner.displayName : 'Hoà'}
+                    <Trophy className="h-3.5 w-3.5" /> {resultLabel}
                   </span>
                 )}
               </Link>

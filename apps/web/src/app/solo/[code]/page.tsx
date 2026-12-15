@@ -37,7 +37,18 @@ import { formatCurrency, formatDateTimeInTz, pnlColorClass } from '@/lib/format'
 import { usePreferences } from '@/lib/preferences-context';
 import { cn } from '@/lib/utils';
 
-const COLORS = ['#10B981', '#8B5CF6'];
+const COLORS = [
+  '#10B981',
+  '#8B5CF6',
+  '#3B82F6',
+  '#F59E0B',
+  '#EC4899',
+  '#06B6D4',
+  '#EF4444',
+  '#84CC16',
+  '#F97316',
+  '#A855F7',
+];
 const POLL_LIVE_MS = 3_000;
 const POLL_IDLE_MS = 10_000;
 const REASON: Record<string, string> = {
@@ -397,7 +408,7 @@ const DualCurve = React.memo(function DualCurve({
     lastCurveSigRef.current = '';
     const created = players.map((p, i) =>
       chart.addLineSeries({
-        color: COLORS[i],
+        color: COLORS[i % COLORS.length],
         lineWidth: 2,
         title: p.displayName,
         priceFormat: { type: 'custom', formatter: (v: number) => `${v.toFixed(2)}%` },
@@ -641,6 +652,7 @@ export default function SoloRoomPage() {
   const [now, setNow] = React.useState(() => Date.now());
   const [clockSkew, setClockSkew] = React.useState(0);
   const [joinName, setJoinName] = React.useState(() => user?.name ?? '');
+  const [joinTeam, setJoinTeam] = React.useState<1 | 2>(2);
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
@@ -723,9 +735,24 @@ export default function SoloRoomPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      const { token } = await api.joinSolo(code, { displayName: joinName });
+      const { token } = await api.joinSolo(code, {
+        displayName: joinName,
+        ...(data?.mode === 'TEAM' ? { team: joinTeam } : {}),
+      });
       soloToken.set(code, token);
       await load();
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStartEarly() {
+    setBusy(true);
+    try {
+      apply(await api.startSolo(code));
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -814,9 +841,57 @@ export default function SoloRoomPage() {
   const [a, b] = liveParticipants;
   const me = liveParticipants.find((p) => p.id === data.youId);
   const winner = liveParticipants.find((p) => p.id === data.winnerId);
-  const loser = liveParticipants.find((p) => p.id !== data.winnerId);
   const stake = `${Number(data.stakeAmount)} ${data.stakeUnit}`;
   const remaining = data.endTime ? new Date(data.endTime).getTime() - (now + clockSkew) : 0;
+  const isTeamMode = data.mode === 'TEAM';
+  const modeTag = isTeamMode
+    ? `Team ${data.teamSize}v${data.teamSize}`
+    : data.maxPlayers === 2
+      ? '1v1'
+      : `1v${data.maxPlayers - 1} (${data.maxPlayers} người)`;
+  const team1Players = liveParticipants.filter((p) => p.team === 1);
+  const team2Players = liveParticipants.filter((p) => p.team === 2);
+  const canStartEarly =
+    me?.role === 'HOST' &&
+    data.status === 'WAITING' &&
+    (isTeamMode
+      ? team1Players.length >= 1 && team2Players.length >= 1
+      : liveParticipants.length >= 2);
+  const rankedParticipants = React.useMemo(
+    () =>
+      liveParticipants
+        .map((p, idx) => ({ p, color: COLORS[idx % COLORS.length] }))
+        .sort((x, y) => y.p.roiPct - x.p.roiPct),
+    [liveParticipants],
+  );
+  const liveTeams = React.useMemo(() => {
+    if (!isTeamMode) return [];
+    const perCap = Number(data.startingCapital) || 1;
+    return ([1, 2] as const).map((tNum) => {
+      const members = liveParticipants.filter((p) => p.team === tNum);
+      const netPnlNum = members.reduce((s, m) => s + Number(m.netPnl), 0);
+      const equityNum = members.reduce((s, m) => s + Number(m.equity), 0);
+      const roiPct = members.length
+        ? Number(((netPnlNum / (perCap * members.length)) * 100).toFixed(2))
+        : 0;
+      return {
+        team: tNum,
+        name: tNum === 1 ? 'Team A' : 'Team B',
+        netPnl: netPnlNum.toFixed(2),
+        equity: equityNum.toFixed(2),
+        roiPct,
+        members,
+      };
+    });
+  }, [isTeamMode, data.startingCapital, liveParticipants]);
+  const liveLeaderTeam =
+    liveTeams.length === 2
+      ? liveTeams[0].roiPct === liveTeams[1].roiPct
+        ? null
+        : liveTeams[0].roiPct > liveTeams[1].roiPct
+          ? 1
+          : 2
+      : null;
 
   // Thống kê lệnh đang mở của CHÍNH BẠN cho 3 nút đóng hàng loạt
   const myPositions = me?.positions ?? [];
@@ -839,8 +914,13 @@ export default function SoloRoomPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold tracking-tight text-fg">Solo Vàng #{data.code}</h1>
+        <Badge variant="default">{modeTag}</Badge>
         <Badge variant={live ? 'profit' : 'secondary'}>
-          {data.status === 'WAITING' ? 'Chờ đối thủ' : live ? 'LIVE' : 'Đã chốt'}
+          {data.status === 'WAITING'
+            ? `Chờ đủ người (${liveParticipants.length}/${data.maxPlayers})`
+            : live
+              ? 'LIVE'
+              : 'Đã chốt'}
         </Badge>
         {data.title && <span className="text-sm text-fg-muted">{data.title}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
@@ -880,16 +960,58 @@ export default function SoloRoomPage() {
       {data.status === 'WAITING' && (
         <Card>
           <CardHeader>
-            <CardTitle>Đang chờ đối thủ — {a?.displayName} đã sẵn sàng</CardTitle>
+            <CardTitle>
+              Đang chờ đủ người ({liveParticipants.length}/{data.maxPlayers}) — {modeTag}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Danh sách người đã sẵn sàng */}
+            {isTeamMode ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { team: 1 as const, label: 'Team A', list: team1Players, accent: 'text-emerald-500' },
+                  { team: 2 as const, label: 'Team B', list: team2Players, accent: 'text-violet-500' },
+                ].map((grp) => (
+                  <div key={grp.team} className="rounded-lg border border-border bg-canvas/50 p-3">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className={grp.accent}>{grp.label}</span>
+                      <span className="font-num text-fg-muted">
+                        {grp.list.length}/{data.teamSize}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {grp.list.length === 0 ? (
+                        <span className="text-xs text-fg-muted">Chưa có thành viên</span>
+                      ) : (
+                        grp.list.map((p) => (
+                          <Badge key={p.id} variant={p.id === data.youId ? 'profit' : 'secondary'}>
+                            {p.displayName}
+                            {p.role === 'HOST' ? ' (Host)' : ''}
+                          </Badge>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {liveParticipants.map((p) => (
+                  <Badge key={p.id} variant={p.id === data.youId ? 'profit' : 'secondary'}>
+                    {p.displayName}
+                    {p.role === 'HOST' ? ' (Host)' : ''}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
             {me ? (
               <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
                 Gửi mã{' '}
                 <span className="font-num rounded bg-hover px-2 py-0.5 tracking-[0.3em] text-fg">
                   {data.code}
                 </span>{' '}
-                cho bạn.
+                cho bạn bè.
                 <Button
                   size="sm"
                   variant="secondary"
@@ -897,40 +1019,97 @@ export default function SoloRoomPage() {
                 >
                   <Copy className="h-3.5 w-3.5" /> Copy mã phòng
                 </Button>
-                <Button size="sm" variant="destructive" onClick={handleCancel}>
-                  Huỷ phòng
-                </Button>
+                {canStartEarly && (
+                  <Button size="sm" disabled={busy} onClick={handleStartEarly}>
+                    Bắt đầu ngay ({liveParticipants.length} người)
+                  </Button>
+                )}
+                {me.role === 'HOST' && (
+                  <Button size="sm" variant="destructive" onClick={handleCancel}>
+                    Huỷ phòng
+                  </Button>
+                )}
               </div>
             ) : (
-              <form onSubmit={handleJoin} className="flex flex-wrap gap-2">
-                <Input
-                  required
-                  maxLength={40}
-                  value={joinName}
-                  onChange={(e) => setJoinName(e.target.value)}
-                  placeholder="Nhập biệt danh"
-                  className="max-w-xs"
-                />
-                <Button type="submit" disabled={busy}>
-                  Vào kèo &amp; bắt đầu
-                </Button>
+              <form onSubmit={handleJoin} className="space-y-3">
+                {isTeamMode && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-fg-muted">Chọn đội:</span>
+                    <button
+                      type="button"
+                      disabled={team1Players.length >= data.teamSize}
+                      onClick={() => setJoinTeam(1)}
+                      className={cn(
+                        'h-8 rounded-md border px-3 text-xs font-semibold transition-colors disabled:opacity-40',
+                        joinTeam === 1
+                          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-500'
+                          : 'border-border text-fg-muted hover:text-fg',
+                      )}
+                    >
+                      Team A ({team1Players.length}/{data.teamSize})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={team2Players.length >= data.teamSize}
+                      onClick={() => setJoinTeam(2)}
+                      className={cn(
+                        'h-8 rounded-md border px-3 text-xs font-semibold transition-colors disabled:opacity-40',
+                        joinTeam === 2
+                          ? 'border-violet-500/60 bg-violet-500/15 text-violet-400'
+                          : 'border-border text-fg-muted hover:text-fg',
+                      )}
+                    >
+                      Team B ({team2Players.length}/{data.teamSize})
+                    </button>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    required
+                    maxLength={40}
+                    value={joinName}
+                    onChange={(e) => setJoinName(e.target.value)}
+                    placeholder="Nhập biệt danh"
+                    className="max-w-xs"
+                  />
+                  <Button type="submit" disabled={busy}>
+                    {liveParticipants.length + 1 >= data.maxPlayers
+                      ? 'Vào kèo & bắt đầu'
+                      : 'Vào phòng chờ'}
+                  </Button>
+                </div>
               </form>
             )}
             <p className="text-xs text-fg-muted">
               Mỗi người {formatCurrency(data.startingCapital)} tiền demo, đánh vàng giá thật trong{' '}
-              {data.durationMinutes} phút. Hết giờ tự đóng hết lệnh, ai % ROI cao hơn thắng.
+              {data.durationMinutes} phút. Hết giờ tự đóng hết lệnh,{' '}
+              {isTeamMode ? 'đội nào tổng % ROI cao hơn thắng.' : 'ai % ROI cao hơn thắng.'}
             </p>
           </CardContent>
         </Card>
       )}
 
       {data.status === 'COMPLETED' && (
-        <div className="flex items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-amber-300">
+        <div className="flex items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-amber-500 dark:text-amber-300">
           <Trophy className="h-5 w-5 shrink-0 text-amber-400" />
-          {winner && loser ? (
+          {isTeamMode ? (
+            data.winnerTeam ? (
+              <p>
+                <b>{data.winnerTeam === 1 ? 'Team A' : 'Team B'}</b> thắng kèo (
+                {liveTeams[0]?.roiPct.toFixed(2)}% vs {liveTeams[1]?.roiPct.toFixed(2)}%) →{' '}
+                <b>+{stake}</b>
+              </p>
+            ) : (
+              <p>Hoà giữa 2 đội — không ai mất cược.</p>
+            )
+          ) : winner ? (
             <p>
-              <b>{winner.displayName}</b> thắng {loser.displayName} ({winner.roiPct.toFixed(2)}% vs{' '}
-              {loser.roiPct.toFixed(2)}%) → <b>+{stake}</b>
+              <b>{winner.displayName}</b> thắng kèo với ROI{' '}
+              <b>
+                {winner.roiPct >= 0 ? '+' : ''}
+                {winner.roiPct.toFixed(2)}%
+              </b>{' '}
+              → <b>+{stake}</b>
             </p>
           ) : (
             <p>Hoà — không ai mất cược.</p>
@@ -1198,40 +1377,107 @@ export default function SoloRoomPage() {
         </Card>
       )}
 
-      {/* Bảng tỷ số 2 người + Dual Equity Curve */}
-      {a && b && (
+      {/* Bảng tỷ số nhiều người / Team + Equity Curve */}
+      {liveParticipants.length >= 2 && data.status !== 'WAITING' && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
-            {[a, b].map((p, i) => (
-              <PlayerCard
-                key={p.id}
-                p={p}
-                color={COLORS[i]}
-                isYou={p.id === data.youId}
-                live={live}
-                badge={
-                  (data.winnerId ?? data.leaderId) === p.id ? (
-                    <Badge variant="profit">{data.status === 'COMPLETED' ? 'WINNER' : 'DẪN'}</Badge>
-                  ) : undefined
-                }
-              />
-            ))}
+          {isTeamMode && liveTeams.length === 2 && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {liveTeams.map((tm) => {
+                const isLead = (data.winnerTeam ?? liveLeaderTeam) === tm.team;
+                const teamColor = tm.team === 1 ? '#10B981' : '#8B5CF6';
+                return (
+                  <div
+                    key={tm.team}
+                    className="rounded-xl border border-border bg-surface p-4 space-y-2.5"
+                    style={{ borderColor: isLead ? `${teamColor}66` : undefined }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: teamColor }}
+                        />
+                        <span className="text-base font-bold text-fg">{tm.name}</span>
+                        <span className="text-xs text-fg-muted">({tm.members.length} thành viên)</span>
+                      </div>
+                      {isLead && (
+                        <Badge variant="profit">
+                          {data.status === 'COMPLETED' ? 'WINNER' : 'DẪN'}
+                        </Badge>
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-num text-3xl font-bold" style={{ color: teamColor }}>
+                        {tm.roiPct >= 0 ? '+' : ''}
+                        {tm.roiPct.toFixed(2)}%
+                      </p>
+                      <p className="font-num mt-0.5 text-xs text-fg-muted">
+                        Tổng Equity {formatCurrency(tm.equity)} ·{' '}
+                        <span className={pnlColorClass(tm.netPnl)}>
+                          {formatCurrency(tm.netPnl, 'USD', true)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            className={cn(
+              'grid gap-4',
+              rankedParticipants.length >= 3 ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2',
+            )}
+          >
+            {rankedParticipants.map(({ p, color }, rankIdx) => {
+              const isLeader = !isTeamMode && (data.winnerId ?? data.leaderId) === p.id;
+              return (
+                <PlayerCard
+                  key={p.id}
+                  p={p}
+                  color={color}
+                  isYou={p.id === data.youId}
+                  live={live}
+                  badge={
+                    <div className="flex items-center gap-1.5">
+                      {isTeamMode && p.team && (
+                        <Badge variant="secondary">{p.team === 1 ? 'Team A' : 'Team B'}</Badge>
+                      )}
+                      {isLeader ? (
+                        <Badge variant="profit">
+                          {data.status === 'COMPLETED' ? 'WINNER' : '#1 DẪN'}
+                        </Badge>
+                      ) : (
+                        !isTeamMode && <Badge variant="secondary">#{rankIdx + 1}</Badge>
+                      )}
+                    </div>
+                  }
+                />
+              );
+            })}
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle>Dual Equity Curve (% ROI)</CardTitle>
+              <CardTitle>
+                {liveParticipants.length > 2
+                  ? `Equity Curve (${liveParticipants.length} người chơi · % ROI)`
+                  : 'Dual Equity Curve (% ROI)'}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <DualCurve players={[a, b]} isDark={isDark} />
+              <DualCurve players={liveParticipants} isDark={isDark} />
             </CardContent>
           </Card>
 
-          {/* Chỉ mở lịch sử lệnh cả 2 bên SAU KHI KÈO ĐÃ CHỐT (COMPLETED) */}
+          {/* Chỉ mở lịch sử lệnh các bên SAU KHI KÈO ĐÃ CHỐT (COMPLETED) */}
           {data.status === 'COMPLETED' && (
             <Card>
               <CardHeader>
-                <CardTitle>Lịch sử lệnh cả 2 người (Đã mở khoá sau trận)</CardTitle>
+                <CardTitle>
+                  Lịch sử lệnh tất cả người chơi ({liveParticipants.length} người · Đã mở khoá sau trận)
+                </CardTitle>
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-xs">
@@ -1248,13 +1494,16 @@ export default function SoloRoomPage() {
                     </tr>
                   </thead>
                   <tbody className="font-num">
-                    {[a, b]
-                      .flatMap((p, i) => p.positions.map((t) => ({ ...t, who: p, color: COLORS[i] })))
+                    {liveParticipants
+                      .flatMap((p, i) =>
+                        p.positions.map((t) => ({ ...t, who: p, color: COLORS[i % COLORS.length] })),
+                      )
                       .sort((x, y) => y.openTime.localeCompare(x.openTime))
                       .map((t) => (
                         <tr key={t.id} className="border-t border-border">
                           <td className="py-2 font-medium" style={{ color: t.color }}>
                             {t.who.displayName}
+                            {t.who.team ? ` (${t.who.team === 1 ? 'A' : 'B'})` : ''}
                           </td>
                           <td className={t.side === 'BUY' ? 'text-profit' : 'text-loss'}>
                             {t.side}
@@ -1277,7 +1526,7 @@ export default function SoloRoomPage() {
                       ))}
                   </tbody>
                 </table>
-                {a.positions.length + b.positions.length === 0 && (
+                {liveParticipants.every((p) => p.positions.length === 0) && (
                   <p className="py-4 text-center text-sm text-fg-muted">Không có lệnh nào trong kèo.</p>
                 )}
               </CardContent>

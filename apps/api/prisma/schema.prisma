@@ -183,11 +183,19 @@ model Candle {
 }
 
 // Solo 1v1 giữa bạn bè: đánh vàng giả lập trên web, cùng vốn demo, ai ROI% cao hơn thắng. App chỉ ghi sổ cược.
+enum SoloMode {
+  FFA
+  TEAM
+}
+
 model SoloChallenge {
   id              String            @id @default(cuid())
   code            String            @unique
   title           String?
   status          SoloStatus        @default(WAITING)
+  mode            SoloMode          @default(FFA)
+  maxPlayers      Int               @default(2)
+  teamSize        Int               @default(1)
   durationMinutes Int
   startingCapital Decimal           @db.Decimal(18, 2)
   stakeAmount     Decimal           @default(0) @db.Decimal(18, 2)
@@ -195,6 +203,7 @@ model SoloChallenge {
   startTime       DateTime?
   endTime         DateTime?
   winnerId        String?
+  winnerTeam      Int?
   settledAt       DateTime?
   createdAt       DateTime          @default(now())
 
@@ -206,6 +215,7 @@ model SoloParticipant {
   challengeId String
   displayName String
   role        SoloRole
+  team        Int?
   token       String
   finalNetPnl Decimal?       @db.Decimal(18, 2)
   finalRoiPct Decimal?       @db.Decimal(10, 4)
@@ -214,7 +224,7 @@ model SoloParticipant {
   challenge   SoloChallenge  @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   positions   SoloPosition[]
 
-  @@unique([challengeId, role])
+  @@index([challengeId])
 }
 
 model SoloPosition {

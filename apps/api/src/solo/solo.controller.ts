@@ -83,6 +83,11 @@ export class SoloController {
     return this.solo.join(code, body);
   }
 
+  @Post(':code/start')
+  start(@Param('code') code: string, @Headers(TOKEN) token?: string) {
+    return this.solo.startEarly(code, token);
+  }
+
   @Post(':code/orders')
   order(
     @Param('code') code: string,

@@ -323,10 +323,22 @@ export interface SoloPositionDto {
   netPnl: string;
 }
 
+export type SoloMode = 'FFA' | 'TEAM';
+
+export interface SoloTeamSummaryDto {
+  team: 1 | 2;
+  name: string;
+  netPnl: string;
+  roiPct: number;
+  equity: string;
+  memberCount: number;
+}
+
 export interface SoloParticipantDto {
   id: string;
   displayName: string;
   role: 'HOST' | 'GUEST';
+  team: number | null;
   netPnl: string;
   roiPct: number;
   equity: string;
@@ -344,6 +356,9 @@ export interface SoloScoreboardDto {
   code: string;
   title: string | null;
   status: 'WAITING' | 'ACTIVE' | 'COMPLETED';
+  mode: SoloMode;
+  maxPlayers: number;
+  teamSize: number;
   durationMinutes: number;
   startTime: string | null;
   endTime: string | null;
@@ -353,8 +368,11 @@ export interface SoloScoreboardDto {
   stakeAmount: string;
   stakeUnit: string;
   winnerId: string | null;
+  winnerTeam: number | null;
   leaderId: string | null;
+  leaderTeam: number | null;
   youId: string | null;
+  teams: SoloTeamSummaryDto[];
   participants: SoloParticipantDto[];
 }
 
@@ -372,13 +390,23 @@ export interface SoloListItemDto {
   code: string;
   title: string | null;
   status: SoloScoreboardDto['status'];
+  mode: SoloMode;
+  maxPlayers: number;
+  teamSize: number;
   startTime: string | null;
   endTime: string | null;
   startingCapital: string;
   stakeAmount: string;
   stakeUnit: string;
   winnerId: string | null;
-  participants: Array<{ id: string; displayName: string; role: 'HOST' | 'GUEST'; finalRoiPct: string | null }>;
+  winnerTeam: number | null;
+  participants: Array<{
+    id: string;
+    displayName: string;
+    role: 'HOST' | 'GUEST';
+    team: number | null;
+    finalRoiPct: string | null;
+  }>;
 }
 
 // Token người chơi lưu trong trình duyệt theo mã phòng (không có đăng nhập).
@@ -425,14 +453,19 @@ export const api = {
   createSolo: (body: {
     title?: string;
     hostName: string;
+    mode: SoloMode;
+    maxPlayers: number;
+    teamSize: number;
     durationMinutes: number;
     startingCapital: string;
     stakeAmount: string;
     stakeUnit: string;
   }) => apiFetch<{ code: string; token: string }>('/solo', { method: 'POST', body: JSON.stringify(body) }),
   getSolo: (code: string) => apiFetch<SoloScoreboardDto>(soloPath(code), { headers: soloHeaders(code) }),
-  joinSolo: (code: string, body: { displayName: string }) =>
+  joinSolo: (code: string, body: { displayName: string; team?: 1 | 2 }) =>
     apiFetch<{ code: string; token: string }>(`${soloPath(code)}/join`, { method: 'POST', body: JSON.stringify(body) }),
+  startSolo: (code: string) =>
+    apiFetch<SoloScoreboardDto>(`${soloPath(code)}/start`, { method: 'POST', headers: soloHeaders(code) }),
   soloOrder: (code: string, body: { side: TradeDirection; lots: string; stopLoss?: string; takeProfit?: string }) =>
     apiFetch<SoloScoreboardDto>(`${soloPath(code)}/orders`, {
       method: 'POST',

@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, SoloRole, SoloStatus, TradeDirection } from '@prisma/client';
+import { Prisma, SoloMode, SoloRole, SoloStatus, TradeDirection } from '@prisma/client';
 import { randomBytes, randomInt } from 'crypto';
 import Decimal from 'decimal.js';
 import {
@@ -16,12 +16,12 @@ import {
 import { formatMoney } from '../common/decimal.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { getCandles, getGoldPrice, hitLevel, marginFor, positionPnl } from './gold';
-import { pickWinner, scoreTrades } from './solo.scoring';
+import { pickWinnerIndex, pickWinningTeam, scoreTrades } from './solo.scoring';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 const withPlayers = {
-  participants: { orderBy: { role: 'asc' }, include: { positions: { orderBy: { openTime: 'asc' } } } },
+  participants: { orderBy: { createdAt: 'asc' }, include: { positions: { orderBy: { openTime: 'asc' } } } },
 } satisfies Prisma.SoloChallengeInclude;
 
 type Room = Prisma.SoloChallengeGetPayload<{ include: typeof withPlayers }>;
@@ -57,6 +57,11 @@ export class SoloService {
   }
 
   async create(input: CreateSoloChallengeInput) {
+    const mode = input.mode === 'TEAM' ? SoloMode.TEAM : SoloMode.FFA;
+    const teamSize = mode === SoloMode.TEAM ? (input.teamSize === 3 ? 3 : 2) : 1;
+    const maxPlayers =
+      mode === SoloMode.TEAM ? teamSize * 2 : Math.min(Math.max(input.maxPlayers ?? 2, 2), 10);
+
     for (let attempt = 0; attempt < 5; attempt++) {
       const token = this.newToken();
       try {
@@ -64,11 +69,21 @@ export class SoloService {
           data: {
             code: this.newCode(),
             title: input.title || null,
+            mode,
+            maxPlayers,
+            teamSize,
             durationMinutes: input.durationMinutes,
             startingCapital: new Prisma.Decimal(input.startingCapital),
             stakeAmount: new Prisma.Decimal(input.stakeAmount),
             stakeUnit: input.stakeUnit,
-            participants: { create: { displayName: input.hostName, role: SoloRole.HOST, token } },
+            participants: {
+              create: {
+                displayName: input.hostName,
+                role: SoloRole.HOST,
+                team: mode === SoloMode.TEAM ? 1 : null,
+                token,
+              },
+            },
           },
         });
         return { code: created.code, token };
@@ -80,26 +95,88 @@ export class SoloService {
     throw new ConflictException('Không sinh được mã phòng, thử lại');
   }
 
-  /** Guest vào phòng → kèo bắt đầu tính giờ ngay. */
+  /** Người chơi vào phòng; khi đủ số người tối đa thì tự động bắt đầu tính giờ ngay. */
   async join(code: string, input: JoinSoloChallengeInput) {
     const c = await this.load(code);
+    const token = this.newToken();
+
+    await this.prisma.$transaction(async (tx) => {
+      const fresh = await tx.soloChallenge.findUnique({
+        where: { id: c.id },
+        include: { participants: true },
+      });
+      if (!fresh || fresh.status !== SoloStatus.WAITING) {
+        throw new BadRequestException('Phòng đã bắt đầu hoặc đã kết thúc');
+      }
+      if (fresh.participants.length >= fresh.maxPlayers) {
+        throw new BadRequestException('Phòng đã đủ người');
+      }
+
+      let assignedTeam: number | null = null;
+      if (fresh.mode === SoloMode.TEAM) {
+        const t1Count = fresh.participants.filter((p) => p.team === 1).length;
+        const t2Count = fresh.participants.filter((p) => p.team === 2).length;
+        if (input.team === 1 || input.team === 2) {
+          const targetCount = input.team === 1 ? t1Count : t2Count;
+          if (targetCount >= fresh.teamSize) {
+            throw new BadRequestException(`Team ${input.team === 1 ? 'A' : 'B'} đã đủ ${fresh.teamSize} người`);
+          }
+          assignedTeam = input.team;
+        } else {
+          assignedTeam = t2Count < fresh.teamSize && t2Count <= t1Count ? 2 : 1;
+        }
+      }
+
+      await tx.soloParticipant.create({
+        data: {
+          challengeId: fresh.id,
+          displayName: input.displayName,
+          role: SoloRole.GUEST,
+          team: assignedTeam,
+          token,
+        },
+      });
+
+      const nextTotal = fresh.participants.length + 1;
+      if (nextTotal >= fresh.maxPlayers) {
+        const startTime = new Date();
+        const endTime = new Date(startTime.getTime() + fresh.durationMinutes * 60_000);
+        await tx.soloChallenge.updateMany({
+          where: { id: fresh.id, status: SoloStatus.WAITING },
+          data: { status: SoloStatus.ACTIVE, startTime, endTime },
+        });
+      }
+    });
+
+    return { code: c.code, token };
+  }
+
+  /** Host có thể bấm bắt đầu sớm khi đã có tối thiểu 2 người (hoặc mỗi team >= 1 người). */
+  async startEarly(code: string, token?: string) {
+    const c = await this.load(code);
+    if (this.me(c, token).role !== SoloRole.HOST) {
+      throw new ForbiddenException('Chỉ chủ phòng được bắt đầu sớm');
+    }
+    if (c.status !== SoloStatus.WAITING) {
+      throw new BadRequestException('Phòng đã bắt đầu hoặc kết thúc');
+    }
+    if (c.participants.length < 2) {
+      throw new BadRequestException('Cần ít nhất 2 người chơi để bắt đầu');
+    }
+    if (c.mode === SoloMode.TEAM) {
+      const t1 = c.participants.filter((p) => p.team === 1).length;
+      const t2 = c.participants.filter((p) => p.team === 2).length;
+      if (t1 < 1 || t2 < 1) {
+        throw new BadRequestException('Cả Team A và Team B đều cần ít nhất 1 người để bắt đầu');
+      }
+    }
     const startTime = new Date();
     const endTime = new Date(startTime.getTime() + c.durationMinutes * 60_000);
-    const token = this.newToken();
-    // Điều kiện status = WAITING để 2 người join cùng lúc chỉ 1 người vào được.
-    const ok = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.soloChallenge.updateMany({
-        where: { id: c.id, status: SoloStatus.WAITING },
-        data: { status: SoloStatus.ACTIVE, startTime, endTime },
-      });
-      if (count === 0) return false;
-      await tx.soloParticipant.create({
-        data: { challengeId: c.id, displayName: input.displayName, role: SoloRole.GUEST, token },
-      });
-      return true;
+    await this.prisma.soloChallenge.updateMany({
+      where: { id: c.id, status: SoloStatus.WAITING },
+      data: { status: SoloStatus.ACTIVE, startTime, endTime },
     });
-    if (!ok) throw new BadRequestException('Phòng đã đủ người hoặc đã kết thúc');
-    return { code: c.code, token };
+    return this.scoreboard(code, token);
   }
 
   async cancel(code: string, token?: string) {
@@ -197,9 +274,39 @@ export class SoloService {
     return { room: await this.load(room.code), price };
   }
 
+  private computeTeamSummaries(
+    room: Room,
+    players: Array<{
+      pl: Room['participants'][number];
+      st: { equity: Decimal };
+      score: ReturnType<typeof scoreTrades>;
+    }>,
+  ) {
+    if (room.mode !== SoloMode.TEAM) return [];
+    const perPlayerCap = new Decimal(room.startingCapital.toString());
+    return ([1, 2] as const).map((teamNum) => {
+      const members = players.filter((x) => x.pl.team === teamNum);
+      const netPnl = members.reduce((s, x) => s.plus(x.score.netPnl), new Decimal(0));
+      const equity = members.reduce((s, x) => s.plus(x.st.equity), new Decimal(0));
+      const totalCapital = perPlayerCap.mul(Math.max(members.length, 1));
+      const roiPct = members.length
+        ? netPnl.div(totalCapital).mul(100).toDecimalPlaces(4)
+        : new Decimal(0);
+      return {
+        team: teamNum,
+        name: teamNum === 1 ? 'Team A' : 'Team B',
+        netPnl: formatMoney(netPnl),
+        roiPct: roiPct.toDecimalPlaces(2).toNumber(),
+        roiDecimal: roiPct,
+        equity: formatMoney(equity),
+        memberCount: members.length,
+      };
+    });
+  }
+
   private async settle(challengeId: string) {
     const room = await this.prisma.soloChallenge.findUniqueOrThrow({ where: { id: challengeId }, include: withPlayers });
-    if (room.status !== SoloStatus.ACTIVE || room.participants.length !== 2 || !room.startTime) return;
+    if (room.status !== SoloStatus.ACTIVE || room.participants.length < 2 || !room.startTime) return;
     const scores = room.participants.map((p) =>
       scoreTrades(
         p.positions.filter((x) => x.closeTime).map((x) => ({ closeTime: x.closeTime!, netPnl: x.netPnl!.toString() })),
@@ -207,14 +314,32 @@ export class SoloService {
         room.startTime!,
       ),
     );
-    const w = pickWinner(scores[0], scores[1]);
+
+    let winnerId: string | null = null;
+    let winnerTeam: number | null = null;
+    if (room.mode === SoloMode.TEAM) {
+      const cap = new Decimal(room.startingCapital.toString());
+      const teamRoi = (t: 1 | 2) => {
+        const idxs = room.participants
+          .map((p, i) => (p.team === t ? i : -1))
+          .filter((i) => i >= 0);
+        if (!idxs.length) return new Decimal(0);
+        const sumPnl = idxs.reduce((s, i) => s.plus(scores[i].netPnl), new Decimal(0));
+        return sumPnl.div(cap.mul(idxs.length)).mul(100).toDecimalPlaces(4);
+      };
+      winnerTeam = pickWinningTeam(teamRoi(1), teamRoi(2));
+    } else {
+      const w = pickWinnerIndex(scores);
+      winnerId = w === null ? null : room.participants[w].id;
+    }
+
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.soloChallenge.updateMany({
         where: { id: room.id, status: SoloStatus.ACTIVE },
-        data: { status: SoloStatus.COMPLETED, settledAt: new Date(), winnerId: w === null ? null : room.participants[w].id },
+        data: { status: SoloStatus.COMPLETED, settledAt: new Date(), winnerId, winnerTeam },
       });
       if (count === 0) return; // request khác đã chốt rồi
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < room.participants.length; i++) {
         await tx.soloParticipant.update({
           where: { id: room.participants[i].id },
           data: {
@@ -321,7 +446,10 @@ export class SoloService {
       );
       return { pl, st, score };
     });
-    const leader = players.length === 2 ? pickWinner(players[0].score, players[1].score) : null;
+    const leaderIdx = players.length >= 2 ? pickWinnerIndex(players.map((p) => p.score)) : null;
+    const teamsRaw = this.computeTeamSummaries(room, players);
+    const leaderTeam =
+      teamsRaw.length === 2 ? pickWinningTeam(teamsRaw[0].roiDecimal, teamsRaw[1].roiDecimal) : null;
 
     const youId = room.participants.find((p) => token && p.token === token)?.id ?? null;
 
@@ -329,6 +457,9 @@ export class SoloService {
       code: room.code,
       title: room.title,
       status: room.status,
+      mode: room.mode,
+      maxPlayers: room.maxPlayers,
+      teamSize: room.teamSize,
       durationMinutes: room.durationMinutes,
       startTime: room.startTime?.toISOString() ?? null,
       endTime: room.endTime?.toISOString() ?? null,
@@ -338,17 +469,21 @@ export class SoloService {
       stakeAmount: formatMoney(new Decimal(room.stakeAmount.toString())),
       stakeUnit: room.stakeUnit,
       winnerId: room.winnerId,
-      leaderId: leader === null ? null : players[leader].pl.id,
+      winnerTeam: room.winnerTeam,
+      leaderId: leaderIdx === null ? null : players[leaderIdx].pl.id,
+      leaderTeam,
       youId,
+      teams: teamsRaw.map(({ roiDecimal: _ignored, ...rest }) => rest),
       participants: players.map(({ pl, st, score }) => {
         // Khi kèo đang đấu (ACTIVE), ẩn danh sách lệnh của đối thủ để mỗi người đánh độc lập.
-        // Hết giờ (COMPLETED) mới mở toàn bộ lịch sử lệnh 2 bên để đối chiếu minh bạch.
+        // Hết giờ (COMPLETED) mới mở toàn bộ lịch sử lệnh các bên để đối chiếu minh bạch.
         const canSeePositions = !live || pl.id === youId;
         const openCount = pl.positions.filter((x) => !x.closeTime).length;
         return {
           id: pl.id,
           displayName: pl.displayName,
           role: pl.role,
+          team: pl.team,
           netPnl: formatMoney(score.netPnl),
           roiPct: score.roiPct.toDecimalPlaces(2).toNumber(),
           equity: formatMoney(st.equity),
@@ -391,22 +526,27 @@ export class SoloService {
     const rows = await this.prisma.soloChallenge.findMany({
       orderBy: { createdAt: 'desc' },
       take: 50,
-      include: { participants: { orderBy: { role: 'asc' } } },
+      include: { participants: { orderBy: { createdAt: 'asc' } } },
     });
     return rows.map((c) => ({
       code: c.code,
       title: c.title,
       status: c.status,
+      mode: c.mode,
+      maxPlayers: c.maxPlayers,
+      teamSize: c.teamSize,
       startTime: c.startTime?.toISOString() ?? null,
       endTime: c.endTime?.toISOString() ?? null,
       startingCapital: formatMoney(new Decimal(c.startingCapital.toString())),
       stakeAmount: formatMoney(new Decimal(c.stakeAmount.toString())),
       stakeUnit: c.stakeUnit,
       winnerId: c.winnerId,
+      winnerTeam: c.winnerTeam,
       participants: c.participants.map((p) => ({
         id: p.id,
         displayName: p.displayName,
         role: p.role,
+        team: p.team,
         finalRoiPct: p.finalRoiPct?.toString() ?? null,
       })),
     }));

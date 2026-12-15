@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { hitLevel, marginFor, positionPnl } from './gold';
-import { pickWinner, scoreTrades } from './solo.scoring';
+import { pickWinner, pickWinnerIndex, pickWinningTeam, scoreTrades } from './solo.scoring';
 
 describe('solo gold', () => {
   const start = new Date('2026-11-26T00:00:00Z');
@@ -40,5 +40,18 @@ describe('solo gold', () => {
     expect(qa.curve).toHaveLength(3);
     expect(pickWinner(dat, qa)).toBe(0);
     expect(pickWinner(qa, qa)).toBeNull();
+  });
+
+  it('Đấu nhiều người (1vN) và đấu đội (2v2/3v3) chấm điểm chính xác kể cả khi hòa', () => {
+    const p1 = scoreTrades([{ closeTime: at(1), netPnl: '50' }], '1000', start);
+    const p2 = scoreTrades([{ closeTime: at(1), netPnl: '180' }], '1000', start);
+    const p3 = scoreTrades([{ closeTime: at(1), netPnl: '-30' }], '1000', start);
+    const p2Tie = scoreTrades([{ closeTime: at(2), netPnl: '180' }], '1000', start);
+
+    expect(pickWinnerIndex([p1, p2, p3])).toBe(1);
+    expect(pickWinnerIndex([p1, p2, p2Tie])).toBeNull();
+    expect(pickWinningTeam(new Decimal('12.5'), new Decimal('8.0'))).toBe(1);
+    expect(pickWinningTeam(new Decimal('-2.0'), new Decimal('3.4'))).toBe(2);
+    expect(pickWinningTeam(new Decimal('5.0'), new Decimal('5.0'))).toBeNull();
   });
 });

@@ -72,3 +72,26 @@ export function pickWinner(a: ParticipantScore, b: ParticipantScore): 0 | 1 | nu
   const cmp = a.roiPct.comparedTo(b.roiPct);
   return cmp === 0 ? null : cmp > 0 ? 0 : 1;
 }
+
+/** Trả về index người có ROI% cao nhất duy nhất trong N người, null nếu đồng hạng nhất hoặc < 2 người. */
+export function pickWinnerIndex(scores: ParticipantScore[]): number | null {
+  if (scores.length < 2) return null;
+  let bestIdx = 0;
+  let tied = false;
+  for (let i = 1; i < scores.length; i++) {
+    const cmp = scores[i].roiPct.comparedTo(scores[bestIdx].roiPct);
+    if (cmp > 0) {
+      bestIdx = i;
+      tied = false;
+    } else if (cmp === 0) {
+      tied = true;
+    }
+  }
+  return tied ? null : bestIdx;
+}
+
+/** Trả về đội thắng (1 = Team A, 2 = Team B) theo tổng ROI%, null nếu hoà. */
+export function pickWinningTeam(team1Roi: Decimal, team2Roi: Decimal): 1 | 2 | null {
+  const cmp = team1Roi.comparedTo(team2Roi);
+  return cmp === 0 ? null : cmp > 0 ? 1 : 2;
+}
