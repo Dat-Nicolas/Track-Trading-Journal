@@ -1,8 +1,20 @@
 'use client';
 
 import * as React from 'react';
-import { Check, Copy, Link2, Pencil, Plus, RefreshCw, Tag as TagIcon, Trash2, Wallet } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Crown,
+  Link2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Tag as TagIcon,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import { normalizeDecimalString } from '@trackdailytrade/shared';
+import { CommunityVipDialog } from '@/components/community/community-vip-dialog';
 import { useGlobalFilters } from '@/components/layout/filter-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +36,7 @@ import {
 } from '@/components/ui/select';
 import { api, API_BASE_URL, type AccountDto } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { COMMUNITY_CONFIG } from '@/lib/community.config';
 import {
   BROKER_TIMEZONE_PRESETS,
   DISPLAY_TIMEZONE_PRESETS,
@@ -64,6 +77,7 @@ export default function AccountsPage() {
   const [savingTag, setSavingTag] = React.useState(false);
 
   const [copiedUrl, setCopiedUrl] = React.useState(false);
+  const [vipOpen, setVipOpen] = React.useState(false);
   const [rotatingKey, setRotatingKey] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -347,6 +361,29 @@ export default function AccountsPage() {
           {error}
         </div>
       )}
+
+      {/* Community & VIP Referral Banner */}
+      <button
+        type="button"
+        onClick={() => setVipOpen(true)}
+        data-testid="accounts-vip-banner"
+        className="flex w-full flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-4 py-2.5 text-left transition-colors hover:border-amber-500/50 hover:bg-amber-500/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500">
+            <Crown className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <p className="min-w-0 text-xs font-medium text-fg">
+            {t.community.accountsBannerTitle}{' '}
+            <span className="font-num ml-1 inline-flex rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-fg ring-1 ring-inset ring-border">
+              {COMMUNITY_CONFIG.referralCode}
+            </span>
+          </p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground shadow-card">
+          {t.community.accountsBannerCta}
+        </span>
+      </button>
 
       {/* MT5 EA Webhook Card */}
       <Card>
@@ -647,6 +684,8 @@ export default function AccountsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <CommunityVipDialog open={vipOpen} onOpenChange={setVipOpen} />
     </div>
   );
 }

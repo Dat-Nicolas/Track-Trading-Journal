@@ -16,6 +16,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @trackdailytrade/api db:migrate",
     "db:seed": "pnpm --filter @trackdailytrade/api db:seed",
+    "db:seed:paper": "pnpm --filter @trackdailytrade/api db:seed:paper",
     "db:studio": "pnpm --filter @trackdailytrade/api db:studio"
   },
   "devDependencies": {

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   CalendarDays,
+  Crown,
   LayoutDashboard,
   Loader2,
   LogIn,
@@ -16,6 +17,8 @@ import {
   Upload,
   Wallet,
 } from 'lucide-react';
+import { CommunityVipDialog } from '@/components/community/community-vip-dialog';
+import { Badge } from '@/components/ui/badge';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/lib/auth-context';
@@ -25,7 +28,7 @@ import { cn } from '@/lib/utils';
 import { FilterProvider, useGlobalFilters } from './filter-context';
 import { GlobalTopbar } from './global-topbar';
 
-function SidebarContent() {
+function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
@@ -169,10 +172,25 @@ function SidebarContent() {
         ))}
       </nav>
 
-      {/* Footer: Clean Account Equity Summary + User Identity */}
+      {/* Footer: VIP CTA + Account Equity Summary + User Identity */}
       <div className="space-y-2.5 border-t border-border p-3">
         {sidebarCollapsed ? (
           <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onOpenVip}
+                  aria-label={t.community.sidebarBtn}
+                  data-testid="sidebar-vip-btn"
+                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 text-amber-500 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                >
+                  <Crown className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">{t.community.sidebarBtn}</TooltipContent>
+            </Tooltip>
+
             <Tooltip>
               <TooltipTrigger asChild>
                 <Link
@@ -223,6 +241,19 @@ function SidebarContent() {
           </>
         ) : (
           <>
+            <button
+              type="button"
+              onClick={onOpenVip}
+              data-testid="sidebar-vip-btn"
+              className="flex h-9 w-full items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 text-[12.5px] font-medium text-fg transition-colors hover:border-amber-500/50 hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              <Crown className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+              <span className="truncate">{t.community.sidebarBtn}</span>
+              <Badge variant="default" className="ml-auto shrink-0 px-1.5 py-0 text-[10px]">
+                {t.community.mobileBtn}
+              </Badge>
+            </button>
+
             {user && (
               <div className="rounded-xl border border-border bg-surface p-3 shadow-card">
                 <div className="flex items-center justify-between">
@@ -282,9 +313,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { locale } = usePreferences();
+  const [vipOpen, setVipOpen] = React.useState(false);
 
   const isAuthPage = pathname === '/login' || pathname === '/register';
-  const isPublicRoute = isAuthPage || pathname === '/solo' || pathname.startsWith('/solo/');
+  const isTrackRecordPage = pathname.startsWith('/track-record/');
+  const isPublicRoute =
+    isAuthPage || isTrackRecordPage || pathname === '/solo' || pathname.startsWith('/solo/');
 
   React.useEffect(() => {
     if (!loading && !user && !isPublicRoute) {
@@ -304,7 +338,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [locale],
   );
 
-  if (isAuthPage) {
+  if (isAuthPage || isTrackRecordPage) {
     return <>{children}</>;
   }
 
@@ -323,17 +357,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <TooltipProvider delayDuration={150}>
       <FilterProvider>
         <div className="flex min-h-screen overflow-x-clip bg-canvas text-fg">
-          <SidebarContent />
+          <SidebarContent onOpenVip={() => setVipOpen(true)} />
 
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Sticky Global Topbar (Desktop 1-row / Mobile Header + Filter Strip) */}
-            <GlobalTopbar />
+            <GlobalTopbar onOpenVip={() => setVipOpen(true)} />
 
             <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-24 md:py-5 md:pb-6 lg:px-6 lg:py-6">
               {children}
             </main>
           </div>
         </div>
+
+        <CommunityVipDialog open={vipOpen} onOpenChange={setVipOpen} />
 
         {/* Fixed Mobile Bottom Navigation Bar (< md) */}
         <nav

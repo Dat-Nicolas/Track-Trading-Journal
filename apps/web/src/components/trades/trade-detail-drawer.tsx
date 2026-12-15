@@ -281,7 +281,9 @@ export function TradeDetailDrawer({
                     {trade.accountName} ·{' '}
                     {trade.source === 'MT5_WEBHOOK'
                       ? t.trades.drawer.sourceWebhook
-                      : t.trades.drawer.sourceImport}
+                      : trade.source === 'PAPER_WEBHOOK'
+                        ? t.trades.drawer.sourcePaperBot
+                        : t.trades.drawer.sourceImport}
                   </SheetDescription>
                 </div>
 
