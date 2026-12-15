@@ -23,6 +23,7 @@ const DURATIONS = [
 ];
 
 const FFA_COUNTS = [2, 3, 4, 5, 6, 8, 10];
+const CAPITAL_PRESETS = ['100', '500', '1000'];
 
 const STATUS_LABEL = { WAITING: 'Đang chờ', ACTIVE: 'Đang đấu', COMPLETED: 'Đã chốt' } as const;
 
@@ -251,14 +252,35 @@ export default function SoloPage() {
                 )}
               </div>
 
-              <Field label="Vốn demo mỗi người (USD)">
-                <Input
-                  required
-                  inputMode="decimal"
-                  value={form.startingCapital}
-                  onChange={(e) => set('startingCapital', e.target.value)}
-                />
-              </Field>
+              <div className="space-y-2 sm:col-span-2">
+                <Field label="Vốn demo mỗi người (USD)">
+                  <Input
+                    required
+                    inputMode="decimal"
+                    value={form.startingCapital}
+                    onChange={(e) => set('startingCapital', e.target.value)}
+                    className="sm:max-w-xs"
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  {CAPITAL_PRESETS.map((cap) => (
+                    <button
+                      key={cap}
+                      type="button"
+                      aria-pressed={form.startingCapital === cap}
+                      onClick={() => set('startingCapital', cap)}
+                      className={cn(
+                        'font-num h-7 rounded-md border px-2.5 text-xs font-medium transition-colors',
+                        form.startingCapital === cap
+                          ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-200'
+                          : 'border-border text-fg-muted hover:text-fg',
+                      )}
+                    >
+                      ${Number(cap).toLocaleString()}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <span className="text-xs font-medium text-fg-muted">Thời gian đấu</span>
                 <div className="flex flex-wrap gap-2">
