@@ -857,33 +857,28 @@ export default function SoloRoomPage() {
     (isTeamMode
       ? team1Players.length >= 1 && team2Players.length >= 1
       : liveParticipants.length >= 2);
-  const rankedParticipants = React.useMemo(
-    () =>
-      liveParticipants
-        .map((p, idx) => ({ p, color: COLORS[idx % COLORS.length] }))
-        .sort((x, y) => y.p.roiPct - x.p.roiPct),
-    [liveParticipants],
-  );
-  const liveTeams = React.useMemo(() => {
-    if (!isTeamMode) return [];
-    const perCap = Number(data.startingCapital) || 1;
-    return ([1, 2] as const).map((tNum) => {
-      const members = liveParticipants.filter((p) => p.team === tNum);
-      const netPnlNum = members.reduce((s, m) => s + Number(m.netPnl), 0);
-      const equityNum = members.reduce((s, m) => s + Number(m.equity), 0);
-      const roiPct = members.length
-        ? Number(((netPnlNum / (perCap * members.length)) * 100).toFixed(2))
-        : 0;
-      return {
-        team: tNum,
-        name: tNum === 1 ? 'Team A' : 'Team B',
-        netPnl: netPnlNum.toFixed(2),
-        equity: equityNum.toFixed(2),
-        roiPct,
-        members,
-      };
-    });
-  }, [isTeamMode, data.startingCapital, liveParticipants]);
+  const rankedParticipants = liveParticipants
+    .map((p, idx) => ({ p, color: COLORS[idx % COLORS.length] }))
+    .sort((x, y) => y.p.roiPct - x.p.roiPct);
+  const liveTeams = !isTeamMode
+    ? []
+    : ([1, 2] as const).map((tNum) => {
+        const perCap = Number(data.startingCapital) || 1;
+        const members = liveParticipants.filter((p) => p.team === tNum);
+        const netPnlNum = members.reduce((s, m) => s + Number(m.netPnl), 0);
+        const equityNum = members.reduce((s, m) => s + Number(m.equity), 0);
+        const roiPct = members.length
+          ? Number(((netPnlNum / (perCap * members.length)) * 100).toFixed(2))
+          : 0;
+        return {
+          team: tNum,
+          name: tNum === 1 ? 'Team A' : 'Team B',
+          netPnl: netPnlNum.toFixed(2),
+          equity: equityNum.toFixed(2),
+          roiPct,
+          members,
+        };
+      });
   const liveLeaderTeam =
     liveTeams.length === 2
       ? liveTeams[0].roiPct === liveTeams[1].roiPct
