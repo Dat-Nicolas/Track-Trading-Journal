@@ -4,18 +4,19 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Crown,
   Globe,
   Languages,
   LogOut,
   Moon,
   RefreshCw,
+  Send,
   SlidersHorizontal,
   Sun,
   Wallet,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { useAuth } from '@/lib/auth-context';
+import { COMMUNITY_CONFIG } from '@/lib/community.config';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -46,7 +47,7 @@ import { type DatePreset, useGlobalFilters } from './filter-context';
 
 const ALL_ACCOUNTS_VAL = '__all__';
 
-export function GlobalTopbar({ onOpenVip }: { onOpenVip?: () => void }) {
+export function GlobalTopbar() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const {
@@ -205,24 +206,21 @@ export function GlobalTopbar({ onOpenVip }: { onOpenVip?: () => void }) {
             <div className="mx-0.5 h-4 w-px bg-border" />
           </div>
 
-          {/* Mobile VIP & Community Trigger (< md only; Desktop trigger lives in Sidebar) */}
-          {onOpenVip && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={onOpenVip}
-              title={t.community.sidebarBtn}
-              aria-label={t.community.sidebarBtn}
-              data-testid="mobile-vip-btn"
-              className="h-9 min-w-[36px] gap-1 border-amber-500/35 bg-amber-500/10 px-2 text-fg hover:bg-amber-500/20 md:hidden"
-            >
-              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
-              <span className="text-[11px] font-semibold leading-none">
-                {t.community.mobileBtn}
-              </span>
-            </Button>
-          )}
+          {/* Mobile 1-Click Telegram Community Link (< md only; Desktop lives in Sidebar) */}
+          <a
+            href={COMMUNITY_CONFIG.telegramCommunityUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={t.community.sidebarTooltip}
+            aria-label={t.community.sidebarTooltip}
+            data-testid="mobile-community-link"
+            className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 text-sky-600 transition-colors hover:border-sky-500/55 hover:bg-sky-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:text-sky-400 md:hidden"
+          >
+            <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] font-semibold leading-none text-fg">
+              {t.community.mobileBtn}
+            </span>
+          </a>
 
           {/* Independent Button 1: Theme Toggle (Dark <-> Light) */}
           <Button

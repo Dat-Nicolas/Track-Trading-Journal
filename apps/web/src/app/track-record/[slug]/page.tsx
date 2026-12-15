@@ -4,14 +4,14 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
-  Activity,
+  ArrowUpRight,
   Bot,
   ChevronLeft,
   ChevronRight,
-  Crown,
   Languages,
   Lock,
   Moon,
+  Send,
   ShieldCheck,
   Sun,
   X,
@@ -19,8 +19,8 @@ import {
 import type { CalendarDaySummary } from '@trackdailytrade/shared';
 import { formatMonthParam, PnlCalendarCard } from '@/components/calendar/pnl-calendar-card';
 import { EquityCurveChart } from '@/components/charts/equity-curve-chart';
-import { CommunityVipDialog } from '@/components/community/community-vip-dialog';
 import { Badge } from '@/components/ui/badge';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,6 +31,7 @@ import {
   type PublicTrackRecordTradeDto,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { COMMUNITY_CONFIG } from '@/lib/community.config';
 import {
   formatCurrency,
   formatDateTimeInTz,
@@ -50,7 +51,6 @@ export default function PublicTrackRecordPage() {
   const { theme, toggleTheme, locale, toggleLocale, t } = usePreferences();
   const pt = t.publicTrackRecord;
 
-  const [vipOpen, setVipOpen] = React.useState(false);
   const [data, setData] = React.useState<PublicTrackRecordOverviewDto | null>(null);
   const [loadingOverview, setLoadingOverview] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
@@ -205,29 +205,31 @@ export default function PublicTrackRecordPage() {
       <header className="sticky top-0 z-30 border-b border-border bg-topbar/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:px-4 lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-              <Activity className="h-4 w-4" aria-hidden="true" />
-            </div>
+            <BrandLogo className="h-8 w-8 shrink-0 rounded-lg" />
             <div className="min-w-0">
               <p className="truncate text-[13.5px] font-semibold tracking-tight text-fg">
-                TrackDailyTrade
+                Omni Calendar
               </p>
               <p className="truncate text-[10.5px] text-fg-muted">Live Track Record</p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => setVipOpen(true)}
-              data-testid="track-record-header-vip-btn"
-              className="h-9 gap-1.5 border-amber-500/35 bg-amber-500/10 px-2.5 text-fg hover:bg-amber-500/20 md:h-8"
+            <a
+              href={COMMUNITY_CONFIG.telegramCommunityUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t.community.sidebarTooltip}
+              data-testid="track-record-header-community-link"
+              className="group inline-flex h-9 items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 text-xs font-semibold text-fg transition-colors hover:border-sky-500/55 hover:bg-sky-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 md:h-8"
             >
-              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
-              <span className="text-xs font-semibold">VIP Bot</span>
-            </Button>
+              <Send className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <span>{t.community.mobileBtn}</span>
+              <ArrowUpRight
+                className="h-3 w-3 shrink-0 text-sky-600 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 dark:text-sky-400"
+                aria-hidden="true"
+              />
+            </a>
 
             <Button
               type="button"
@@ -280,10 +282,19 @@ export default function PublicTrackRecordPage() {
               <h1 className="mt-4 text-base font-semibold text-fg">{pt.notFoundTitle}</h1>
               <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">{pt.notFoundDesc}</p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                <Button type="button" size="sm" onClick={() => setVipOpen(true)}>
-                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                <a
+                  href={COMMUNITY_CONFIG.telegramCommunityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex h-8 items-center gap-1.5 rounded-md bg-sky-500 px-3 text-xs font-semibold text-white shadow-card transition-colors hover:bg-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   {pt.joinVipCta}
-                </Button>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
                 <Link
                   href={user ? '/' : '/login'}
                   className="inline-flex h-8 items-center rounded-md border border-border bg-elevated px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-hover hover:text-fg"
@@ -336,15 +347,20 @@ export default function PublicTrackRecordPage() {
               </div>
 
               <div className="shrink-0">
-                <Button
-                  type="button"
-                  onClick={() => setVipOpen(true)}
-                  data-testid="track-record-vip-cta"
-                  className="w-full gap-2 sm:w-auto"
+                <a
+                  href={COMMUNITY_CONFIG.telegramCommunityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="track-record-community-cta"
+                  className="group inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-4 text-sm font-semibold text-white shadow-card transition-colors hover:bg-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 sm:w-auto"
                 >
-                  <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                  {pt.joinVipCta}
-                </Button>
+                  <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{pt.joinVipCta}</span>
+                  <ArrowUpRight
+                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
               </div>
             </section>
 
@@ -760,8 +776,6 @@ export default function PublicTrackRecordPage() {
           </>
         )}
       </main>
-
-      <CommunityVipDialog open={vipOpen} onOpenChange={setVipOpen} />
     </div>
   );
 }

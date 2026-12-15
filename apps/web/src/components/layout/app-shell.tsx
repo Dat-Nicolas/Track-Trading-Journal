@@ -4,31 +4,31 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  ArrowUpRight,
   BookOpen,
   CalendarDays,
-  Crown,
   LayoutDashboard,
   Loader2,
   LogIn,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Send,
   Swords,
   Upload,
   Wallet,
 } from 'lucide-react';
-import { CommunityVipDialog } from '@/components/community/community-vip-dialog';
-import { Badge } from '@/components/ui/badge';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/lib/auth-context';
+import { COMMUNITY_CONFIG } from '@/lib/community.config';
 import { formatCurrency, pnlColorClass } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences-context';
 import { cn } from '@/lib/utils';
 import { FilterProvider, useGlobalFilters } from './filter-context';
 import { GlobalTopbar } from './global-topbar';
 
-function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
+function SidebarContent() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
@@ -172,23 +172,24 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
         ))}
       </nav>
 
-      {/* Footer: VIP CTA + Account Equity Summary + User Identity */}
+      {/* Footer: 1-Click Telegram Community CTA + Account Equity Summary + User Identity */}
       <div className="space-y-2.5 border-t border-border p-3">
         {sidebarCollapsed ? (
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={onOpenVip}
-                  aria-label={t.community.sidebarBtn}
-                  data-testid="sidebar-vip-btn"
-                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 text-amber-500 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                <a
+                  href={COMMUNITY_CONFIG.telegramCommunityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t.community.sidebarTooltip}
+                  data-testid="sidebar-community-link"
+                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/35 bg-sky-500/10 text-sky-600 transition-colors hover:border-sky-500/55 hover:bg-sky-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:text-sky-400"
                 >
-                  <Crown className="h-4 w-4" aria-hidden="true" />
-                </button>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </a>
               </TooltipTrigger>
-              <TooltipContent side="right">{t.community.sidebarBtn}</TooltipContent>
+              <TooltipContent side="right">{t.community.sidebarTooltip}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -241,18 +242,23 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
           </>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={onOpenVip}
-              data-testid="sidebar-vip-btn"
-              className="flex h-9 w-full items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 text-[12.5px] font-medium text-fg transition-colors hover:border-amber-500/50 hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            <a
+              href={COMMUNITY_CONFIG.telegramCommunityUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t.community.sidebarTooltip}
+              data-testid="sidebar-community-link"
+              className="group flex h-9 w-full items-center gap-2 rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 text-[12.5px] font-medium text-fg transition-colors hover:border-sky-500/55 hover:bg-sky-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50"
             >
-              <Crown className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Send className="h-3 w-3" aria-hidden="true" />
+              </span>
               <span className="truncate">{t.community.sidebarBtn}</span>
-              <Badge variant="default" className="ml-auto shrink-0 px-1.5 py-0 text-[10px]">
-                {t.community.mobileBtn}
-              </Badge>
-            </button>
+              <ArrowUpRight
+                className="ml-auto h-3.5 w-3.5 shrink-0 text-sky-600 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 dark:text-sky-400"
+                aria-hidden="true"
+              />
+            </a>
 
             {user && (
               <div className="rounded-xl border border-border bg-surface p-3 shadow-card">
@@ -313,7 +319,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { locale } = usePreferences();
-  const [vipOpen, setVipOpen] = React.useState(false);
 
   const isAuthPage = pathname === '/login' || pathname === '/register';
   const isTrackRecordPage = pathname.startsWith('/track-record/');
@@ -357,19 +362,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <TooltipProvider delayDuration={150}>
       <FilterProvider>
         <div className="flex min-h-screen overflow-x-clip bg-canvas text-fg">
-          <SidebarContent onOpenVip={() => setVipOpen(true)} />
+          <SidebarContent />
 
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Sticky Global Topbar (Desktop 1-row / Mobile Header + Filter Strip) */}
-            <GlobalTopbar onOpenVip={() => setVipOpen(true)} />
+            <GlobalTopbar />
 
             <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-24 md:py-5 md:pb-6 lg:px-6 lg:py-6">
               {children}
             </main>
           </div>
         </div>
-
-        <CommunityVipDialog open={vipOpen} onOpenChange={setVipOpen} />
 
         {/* Fixed Mobile Bottom Navigation Bar (< md) */}
         <nav
