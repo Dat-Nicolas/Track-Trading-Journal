@@ -10,22 +10,24 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { api, soloToken, type SoloListItemDto, type SoloMode } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { usePreferences } from '@/lib/preferences-context';
 import { cn } from '@/lib/utils';
 
 const DURATIONS = [
-  { label: '15p', minutes: 15 },
-  { label: '1h', minutes: 60 },
-  { label: '4h', minutes: 240 },
-  { label: '1 ngày', minutes: 1440 },
-  { label: '3 ngày', minutes: 4320 },
-  { label: '7 ngày', minutes: 10080 },
-  { label: '1 tháng', minutes: 43200 },
+  { labelVi: '15p', labelEn: '15m', minutes: 15 },
+  { labelVi: '1h', labelEn: '1h', minutes: 60 },
+  { labelVi: '4h', labelEn: '4h', minutes: 240 },
+  { labelVi: '1 ngày', labelEn: '1 day', minutes: 1440 },
+  { labelVi: '3 ngày', labelEn: '3 days', minutes: 4320 },
+  { labelVi: '7 ngày', labelEn: '7 days', minutes: 10080 },
+  { labelVi: '1 tháng', labelEn: '1 month', minutes: 43200 },
 ];
 
 const FFA_COUNTS = [2, 3, 4, 5, 6, 8, 10];
 const CAPITAL_PRESETS = ['100', '500', '1000'];
 
-const STATUS_LABEL = { WAITING: 'Đang chờ', ACTIVE: 'Đang đấu', COMPLETED: 'Đã chốt' } as const;
+const STATUS_LABEL_VI = { WAITING: 'Đang chờ', ACTIVE: 'Đang đấu', COMPLETED: 'Đã chốt' } as const;
+const STATUS_LABEL_EN = { WAITING: 'Waiting', ACTIVE: 'Live', COMPLETED: 'Completed' } as const;
 
 function modeBadgeLabel(c: Pick<SoloListItemDto, 'mode' | 'maxPlayers' | 'teamSize'>) {
   if (c.mode === 'TEAM') return `${c.teamSize}v${c.teamSize}`;
@@ -44,6 +46,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function SoloPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const { locale } = usePreferences();
+  const vi = locale === 'vi';
+  const statusLabel = vi ? STATUS_LABEL_VI : STATUS_LABEL_EN;
   const [list, setList] = React.useState<SoloListItemDto[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -131,7 +136,9 @@ export default function SoloPage() {
           <Swords className="h-5 w-5 text-indigo-500" /> Solo &amp; Team Trading
         </h1>
         <p className="mt-1 text-sm text-fg-muted">
-          Đánh vàng (XAU/USD) giá thật realtime bằng tiền demo — hỗ trợ đấu tự do 1 vs N hoặc đấu đội 2v2, 3v3. Hết giờ ai / đội nào % ROI cao hơn thì thắng.
+          {vi
+            ? 'Đánh vàng (XAU/USD) giá thật realtime bằng tiền demo — hỗ trợ đấu tự do 1 vs N hoặc đấu đội 2v2, 3v3. Hết giờ ai / đội nào % ROI cao hơn thì thắng.'
+            : 'Paper-trade live XAU/USD gold prices in real time — supports free-for-all 1 vs N or 2v2 / 3v3 team battles. Highest % ROI at expiry wins.'}
         </p>
       </div>
 
@@ -145,7 +152,7 @@ export default function SoloPage() {
           <span className="flex-1 leading-snug">{error}</span>
           <button
             type="button"
-            aria-label="Đóng thông báo"
+            aria-label={vi ? 'Đóng thông báo' : 'Dismiss notification'}
             onClick={() => setError(null)}
             className="rounded p-0.5 text-fg-muted transition-colors hover:bg-hover hover:text-fg"
           >
@@ -157,34 +164,38 @@ export default function SoloPage() {
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardHeader>
-            <CardTitle>Tạo kèo mới</CardTitle>
+            <CardTitle>{vi ? 'Tạo kèo mới' : 'Create new match'}</CardTitle>
             <CardDescription>
-              Tạo xong gửi mã 6 ký tự cho bạn bè. Đủ người phòng tự chạy (hoặc chủ phòng bấm bắt đầu sớm).
+              {vi
+                ? 'Tạo xong gửi mã 6 ký tự cho bạn bè. Đủ người phòng tự chạy (hoặc chủ phòng bấm bắt đầu sớm).'
+                : 'Share the 6-character room code with friends. The match auto-starts when full (or host can start early).'}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
-              <Field label="Biệt danh">
+              <Field label={vi ? 'Biệt danh' : 'Nickname'}>
                 <Input
                   required
                   maxLength={40}
                   value={form.hostName}
                   onChange={(e) => set('hostName', e.target.value)}
-                  placeholder="Nhập biệt danh"
+                  placeholder={vi ? 'Nhập biệt danh' : 'Enter nickname'}
                 />
               </Field>
-              <Field label="Tên kèo (tuỳ chọn)">
+              <Field label={vi ? 'Tên kèo (tuỳ chọn)' : 'Match title (optional)'}>
                 <Input
                   maxLength={100}
                   value={form.title}
                   onChange={(e) => set('title', e.target.value)}
-                  placeholder="VD: Kèo vàng tối thứ 6"
+                  placeholder={vi ? 'VD: Kèo vàng tối thứ 6' : 'e.g. Friday night gold duel'}
                 />
               </Field>
 
               {/* Chế độ đấu: 1 vs N / Team 2v2 / Team 3v3 */}
               <div className="space-y-2 sm:col-span-2">
-                <span className="text-xs font-medium text-fg-muted">Chế độ đấu</span>
+                <span className="text-xs font-medium text-fg-muted">
+                  {vi ? 'Chế độ đấu' : 'Match mode'}
+                </span>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -197,7 +208,8 @@ export default function SoloPage() {
                         : 'border-border text-fg-muted hover:text-fg',
                     )}
                   >
-                    <Swords className="h-3.5 w-3.5" />1 vs N (Tự do)
+                    <Swords className="h-3.5 w-3.5" />
+                    {vi ? '1 vs N (Tự do)' : '1 vs N (Free-for-All)'}
                   </button>
                   <button
                     type="button"
@@ -231,7 +243,9 @@ export default function SoloPage() {
 
                 {form.mode === 'FFA' && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="mr-1 text-xs text-fg-muted">Số người (mặc định 2):</span>
+                    <span className="mr-1 text-xs text-fg-muted">
+                      {vi ? 'Số người (mặc định 2):' : 'Players (default 2):'}
+                    </span>
                     {FFA_COUNTS.map((n) => (
                       <button
                         key={n}
@@ -245,7 +259,7 @@ export default function SoloPage() {
                             : 'border-border text-fg-muted hover:text-fg',
                         )}
                       >
-                        {n === 2 ? '2 (1v1)' : `${n} người`}
+                        {n === 2 ? '2 (1v1)' : vi ? `${n} người` : `${n} players`}
                       </button>
                     ))}
                   </div>
@@ -253,7 +267,7 @@ export default function SoloPage() {
               </div>
 
               <div className="space-y-2 sm:col-span-2">
-                <Field label="Vốn demo mỗi người (USD)">
+                <Field label={vi ? 'Vốn demo mỗi người (USD)' : 'Demo capital per player (USD)'}>
                   <Input
                     required
                     inputMode="decimal"
@@ -282,7 +296,9 @@ export default function SoloPage() {
                 </div>
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                <span className="text-xs font-medium text-fg-muted">Thời gian đấu</span>
+                <span className="text-xs font-medium text-fg-muted">
+                  {vi ? 'Thời gian đấu' : 'Duration'}
+                </span>
                 <div className="flex flex-wrap gap-2">
                   {DURATIONS.map((d) => (
                     <button
@@ -297,12 +313,12 @@ export default function SoloPage() {
                           : 'border-border text-fg-muted hover:text-fg',
                       )}
                     >
-                      {d.label}
+                      {vi ? d.labelVi : d.labelEn}
                     </button>
                   ))}
                 </div>
               </div>
-              <Field label="Mức cược">
+              <Field label={vi ? 'Mức cược' : 'Stake amount'}>
                 <Input
                   required
                   inputMode="decimal"
@@ -310,7 +326,7 @@ export default function SoloPage() {
                   onChange={(e) => set('stakeAmount', e.target.value)}
                 />
               </Field>
-              <Field label="Đơn vị cược">
+              <Field label={vi ? 'Đơn vị cược' : 'Stake unit'}>
                 <Input
                   required
                   maxLength={20}
@@ -320,7 +336,7 @@ export default function SoloPage() {
               </Field>
               <div className="sm:col-span-2">
                 <Button type="submit" disabled={busy}>
-                  <Plus className="h-4 w-4" /> Tạo phòng
+                  <Plus className="h-4 w-4" /> {vi ? 'Tạo phòng' : 'Create room'}
                 </Button>
               </div>
             </form>
@@ -329,13 +345,15 @@ export default function SoloPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Vào phòng bằng mã</CardTitle>
-            <CardDescription>Nhập mã 6 ký tự bạn bè gửi.</CardDescription>
+            <CardTitle>{vi ? 'Vào phòng bằng mã' : 'Join by room code'}</CardTitle>
+            <CardDescription>
+              {vi ? 'Nhập mã 6 ký tự bạn bè gửi.' : 'Enter the 6-character code shared by a friend.'}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleJoin} className="flex gap-2">
               <Input
-                aria-label="Mã phòng"
+                aria-label={vi ? 'Mã phòng' : 'Room code'}
                 maxLength={6}
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
@@ -343,7 +361,7 @@ export default function SoloPage() {
                 className="font-num tracking-[0.3em]"
               />
               <Button type="submit" disabled={joinCode.trim().length !== 6}>
-                <LogIn className="h-4 w-4" /> Vào
+                <LogIn className="h-4 w-4" /> {vi ? 'Vào' : 'Join'}
               </Button>
             </form>
           </CardContent>
@@ -352,10 +370,14 @@ export default function SoloPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Các kèo</CardTitle>
+          <CardTitle>{vi ? 'Các kèo' : 'Recent matches'}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          {list.length === 0 && <p className="text-sm text-fg-muted">Chưa có kèo nào.</p>}
+          {list.length === 0 && (
+            <p className="text-sm text-fg-muted">
+              {vi ? 'Chưa có kèo nào.' : 'No matches yet.'}
+            </p>
+          )}
           {list.map((c) => {
             const winner = c.participants.find((p) => p.id === c.winnerId);
             const playersSummary =
@@ -369,16 +391,17 @@ export default function SoloPage() {
                     .join(', ') || 'Team B'}`
                 : c.participants.map((p) => p.displayName).join(' vs ') || '—';
 
+            const drawLabel = vi ? 'Hoà' : 'Draw';
             const resultLabel =
               c.mode === 'TEAM'
                 ? c.winnerTeam === 1
                   ? 'Team A'
                   : c.winnerTeam === 2
                     ? 'Team B'
-                    : 'Hoà'
+                    : drawLabel
                 : winner
                   ? winner.displayName
-                  : 'Hoà';
+                  : drawLabel;
 
             return (
               <Link
@@ -389,15 +412,15 @@ export default function SoloPage() {
                 <span className="font-num font-semibold text-fg">#{c.code}</span>
                 <Badge variant="default">{modeBadgeLabel(c)}</Badge>
                 <Badge variant={c.status === 'ACTIVE' ? 'profit' : 'secondary'}>
-                  {STATUS_LABEL[c.status]} · {c.participants.length}/{c.maxPlayers}
+                  {statusLabel[c.status]} · {c.participants.length}/{c.maxPlayers}
                 </Badge>
                 <span className="text-fg-secondary">{playersSummary}</span>
                 <span className="text-fg-muted">
-                  Vốn ${Number(c.startingCapital).toLocaleString()} · Cược {Number(c.stakeAmount)}{' '}
-                  {c.stakeUnit}
+                  {vi ? 'Vốn' : 'Cap'} ${Number(c.startingCapital).toLocaleString()} ·{' '}
+                  {vi ? 'Cược' : 'Stake'} {Number(c.stakeAmount)} {c.stakeUnit}
                 </span>
                 {c.status === 'COMPLETED' && (
-                  <span className="ml-auto flex items-center gap-1 text-amber-500 dark:text-amber-300">
+                  <span className="ml-auto flex items-center gap-1 text-amber-600 dark:text-amber-300">
                     <Trophy className="h-3.5 w-3.5" /> {resultLabel}
                   </span>
                 )}

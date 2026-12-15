@@ -253,3 +253,35 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+@keyframes solo-flash-up {
+  0% {
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes solo-flash-down {
+  0% {
+    box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+  }
+}
+
+.solo-flash-up {
+  animation: solo-flash-up 320ms ease-out;
+}
+.solo-flash-down {
+  animation: solo-flash-down 320ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solo-flash-up,
+  .solo-flash-down {
+    animation: none;
+  }
+}
