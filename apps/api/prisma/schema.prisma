@@ -22,6 +22,7 @@ enum TradeSource {
   MT5_WEBHOOK
   MT5_IMPORT
   MANUAL
+  PAPER_WEBHOOK
 }
 
 enum SyncStatus {
@@ -69,6 +70,7 @@ model TradingAccount {
   brokerTimezone  String    @default("Europe/Athens")
   displayTimezone String    @default("Asia/Ho_Chi_Minh")
   webhookSecret   String?
+  isSystemDemo    Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
