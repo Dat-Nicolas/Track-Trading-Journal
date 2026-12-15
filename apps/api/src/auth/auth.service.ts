@@ -140,4 +140,118 @@ export class AuthService {
     });
     return this.serializeUser(updated);
   }
+
+  getGoogleOAuthConfig(requestOrigin?: string) {
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim() || '';
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || '';
+    const frontendOrigin =
+      process.env.APP_URL?.trim() ||
+      process.env.CORS_ORIGIN?.split(',')[0]?.trim() ||
+      requestOrigin ||
+      'http://localhost:3000';
+    const callbackUrl =
+      process.env.GOOGLE_CALLBACK_URL?.trim() ||
+      `${(requestOrigin || frontendOrigin).replace(/\/$/, '')}/api/auth/google/callback`;
+
+    return {
+      enabled: Boolean(clientId && clientSecret),
+      clientId,
+      clientSecret,
+      callbackUrl,
+      frontendOrigin: frontendOrigin.replace(/\/$/, ''),
+    };
+  }
+
+  async exchangeGoogleCode(
+    code: string,
+    clientId: string,
+    clientSecret: string,
+    redirectUri: string,
+  ): Promise<{ email: string; name: string }> {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!tokenRes.ok) {
+      throw new UnauthorizedException('Không thể xác thực mã đăng nhập Google');
+    }
+
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenData.access_token) {
+      throw new UnauthorizedException('Thiếu access_token từ Google');
+    }
+
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!userRes.ok) {
+      throw new UnauthorizedException('Không thể lấy thông tin tài khoản Google');
+    }
+
+    const profile = (await userRes.json()) as {
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+    };
+
+    if (!profile.email || profile.email_verified === false) {
+      throw new UnauthorizedException('Tài khoản Google chưa xác minh email');
+    }
+
+    const fallbackName = profile.email.split('@')[0] || 'Google User';
+    return {
+      email: profile.email.trim().toLowerCase(),
+      name: (profile.name?.trim() || fallbackName).slice(0, 80),
+    };
+  }
+
+  async loginWithGoogleProfile(profile: {
+    email: string;
+    name?: string;
+  }): Promise<AuthResponseDto> {
+    const email = profile.email.trim().toLowerCase();
+    let user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (!user) {
+      const displayName = (profile.name?.trim() || email.split('@')[0] || 'Google User').slice(0, 80);
+      const webhookKey = this.generateWebhookKey();
+      user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email,
+            name: displayName,
+            passwordHash: null,
+            webhookKey,
+            displayTimezone: 'Asia/Ho_Chi_Minh',
+          },
+        });
+        await tx.tag.createMany({
+          data: DEFAULT_TAGS.map((t) => ({
+            userId: created.id,
+            name: t.name,
+            color: t.color,
+          })),
+          skipDuplicates: true,
+        });
+        return created;
+      });
+    }
+
+    const token = signSessionToken({ id: user.id, email: user.email });
+    return {
+      user: this.serializeUser(user),
+      token,
+    };
+  }
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { useAuth } from '@/lib/auth-context';
 
 export default function RegisterPage() {
@@ -62,7 +63,10 @@ export default function RegisterPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-4">
+        <GoogleAuthButton label="Đăng ký nhanh với Google" />
+
+        <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div
             role="alert"
@@ -163,7 +167,8 @@ export default function RegisterPage() {
             </>
           )}
         </button>
-      </form>
+        </form>
+      </div>
     </AuthLayout>
   );
 }

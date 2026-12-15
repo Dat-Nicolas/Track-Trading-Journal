@@ -117,3 +117,40 @@ export function extractBearerOrCookieToken(headers: {
   }
   return extractCookieValue(headers.cookie, SESSION_COOKIE_NAME);
 }
+
+export function signOAuthState(ttlSeconds = 600): string {
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      nonce: randomBytes(12).toString('hex'),
+      exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+    }),
+  );
+  const sig = base64UrlEncode(
+    createHmac('sha256', getJwtSecret()).update(`oauth_state.${payload}`).digest(),
+  );
+  return `${payload}.${sig}`;
+}
+
+export function verifyOAuthState(state: string | null | undefined): boolean {
+  if (!state || typeof state !== 'string') return false;
+  const parts = state.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return false;
+
+  const expectedSig = base64UrlEncode(
+    createHmac('sha256', getJwtSecret()).update(`oauth_state.${payload}`).digest(),
+  );
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
+    return false;
+  }
+
+  try {
+    const parsed = JSON.parse(base64UrlDecode(payload)) as { exp?: number };
+    return typeof parsed.exp === 'number' && parsed.exp > Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
+}

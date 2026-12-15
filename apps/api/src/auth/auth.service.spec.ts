@@ -4,7 +4,9 @@ import {
   extractBearerOrCookieToken,
   hashPassword,
   SESSION_COOKIE_NAME,
+  signOAuthState,
   signSessionToken,
+  verifyOAuthState,
   verifyPassword,
   verifySessionToken,
 } from './password.util';
@@ -139,6 +141,13 @@ describe('Auth utilities & AuthService', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
+    it('signs and verifies OAuth state tokens and rejects tampered/expired state', () => {
+      const state = signOAuthState(60);
+      expect(verifyOAuthState(state)).toBe(true);
+      expect(verifyOAuthState(`${state}x`)).toBe(false);
+      expect(verifyOAuthState(signOAuthState(-5))).toBe(false);
+    });
+
     it('rotates webhook key to a new distinct value', async () => {
       const { prisma } = createMockPrisma();
       const service = new AuthService(prisma as any);
@@ -153,6 +162,26 @@ describe('Auth utilities & AuthService', () => {
       const rotated = await service.rotateWebhookKey(created.user.id);
       expect(rotated.webhookKey).toMatch(/^whk_/);
       expect(rotated.webhookKey).not.toBe(created.user.webhookKey);
+    });
+
+    it('creates a new user on first Google login and reuses existing user afterwards', async () => {
+      const { prisma, tx } = createMockPrisma();
+      const service = new AuthService(prisma as any);
+
+      const first = await service.loginWithGoogleProfile({
+        email: 'GoogleUser@Gmail.com',
+        name: 'Google Trader',
+      });
+      expect(first.user.email).toBe('googleuser@gmail.com');
+      expect(first.user.webhookKey).toMatch(/^whk_/);
+      expect(tx.tag.createMany).toHaveBeenCalledTimes(1);
+
+      const second = await service.loginWithGoogleProfile({
+        email: 'googleuser@gmail.com',
+        name: 'Google Trader',
+      });
+      expect(second.user.id).toBe(first.user.id);
+      expect(tx.tag.createMany).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -32,6 +32,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   React.useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash.includes('oauthToken=')) {
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const oauthToken = hashParams.get('oauthToken');
+      if (oauthToken) {
+        authToken.set(oauthToken);
+      }
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     void refreshUser();
   }, [refreshUser]);
 

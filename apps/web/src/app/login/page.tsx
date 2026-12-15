@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { useAuth } from '@/lib/auth-context';
 
 export default function LoginPage() {
@@ -21,6 +22,16 @@ export default function LoginPage() {
       router.replace('/');
     }
   }, [loading, user, router]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const errParam = new URLSearchParams(window.location.search).get('error');
+    if (errParam === 'google_not_configured') {
+      setError('Đăng nhập Google chưa được cấu hình trên máy chủ (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).');
+    } else if (errParam === 'google_failed') {
+      setError('Đăng nhập bằng Google không thành công. Vui lòng thử lại.');
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -51,7 +62,10 @@ export default function LoginPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-4">
+        <GoogleAuthButton label="Đăng nhập với Google" />
+
+        <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div
             role="alert"
@@ -118,7 +132,8 @@ export default function LoginPage() {
             </>
           )}
         </button>
-      </form>
+        </form>
+      </div>
     </AuthLayout>
   );
 }

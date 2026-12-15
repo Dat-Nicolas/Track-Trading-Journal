@@ -19,6 +19,7 @@ const DURATIONS = [
   { label: '1 ngày', minutes: 1440 },
   { label: '3 ngày', minutes: 4320 },
   { label: '7 ngày', minutes: 10080 },
+  { label: '1 tháng', minutes: 43200 },
 ];
 
 const STATUS_LABEL = { WAITING: 'Đang chờ', ACTIVE: 'Đang đấu', COMPLETED: 'Đã chốt' } as const;
