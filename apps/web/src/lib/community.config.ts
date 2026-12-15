@@ -10,6 +10,8 @@ export const COMMUNITY_CONFIG = {
     process.env.NEXT_PUBLIC_TELE_ADMIN || 'MasterQuanh',
   tiktokUrl:
     process.env.NEXT_PUBLIC_TIKTOK_URL || 'https://www.tiktok.com/@REPLACE_TIKTOK',
+  paperTrackRecordPath:
+    process.env.NEXT_PUBLIC_PAPER_TRACK_RECORD_PATH || '/track-record/bot-xau-demo',
 } as const;
 
 export function getTelegramAdminUrl(message: string): string {

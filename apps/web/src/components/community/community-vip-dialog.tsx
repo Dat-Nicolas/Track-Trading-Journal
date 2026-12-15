@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
+  Activity,
   Bot,
   Check,
   Copy,
@@ -253,16 +255,27 @@ export function CommunityVipDialog({ open, onOpenChange }: CommunityVipDialogPro
             </div>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">{c.step3BDesc}</p>
-          <a
-            href={botUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-hover hover:text-fg"
-          >
-            <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {c.contactBotCta}
-            <ExternalLink className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
-          </a>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href={COMMUNITY_CONFIG.paperTrackRecordPath}
+              onClick={() => onOpenChange(false)}
+              data-testid="vip-live-track-record-link"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 text-xs font-medium text-[var(--accent-fg)] transition-opacity hover:opacity-90"
+            >
+              <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {c.liveTrackRecordCta}
+            </Link>
+            <a
+              href={botUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-hover hover:text-fg"
+            >
+              <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {c.contactBotCta}
+              <ExternalLink className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+            </a>
+          </div>
         </section>
 
         {/* Footer (Step 3C): TikTok */}

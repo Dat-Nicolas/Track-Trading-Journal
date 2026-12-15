@@ -213,6 +213,102 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export class PublicApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'PublicApiError';
+  }
+}
+
+async function publicApiFetch<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    cache: 'default',
+  });
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const errBody = await res.json();
+      if (typeof errBody?.message === 'string') {
+        message = errBody.message;
+      } else if (Array.isArray(errBody?.message)) {
+        message = errBody.message.join(', ');
+      }
+    } catch {
+      // keep default message
+    }
+    throw new PublicApiError(message, res.status);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+export interface PublicTrackRecordAccountDto {
+  name: string;
+  publicSlug: string;
+  broker: string | null;
+  platform: Platform;
+  currency: string;
+  initialBalance: string;
+  displayTimezone: string;
+  isSystemDemo: true;
+  isPublicReadOnly: true;
+}
+
+export interface PublicEquityCurvePointDto {
+  timestamp: string;
+  unixTime: number;
+  netPnl: string;
+  cumulativePnl: string;
+  equity: string;
+  drawdownUsd: string;
+  drawdownPct: number;
+}
+
+export interface PublicTrackRecordOverviewDto {
+  account: PublicTrackRecordAccountDto;
+  overview: AnalyticsOverview;
+  equityCurve: {
+    startingEquity: string;
+    points: PublicEquityCurvePointDto[];
+  };
+}
+
+export interface PublicTrackRecordTradeDto {
+  symbol: string;
+  direction: TradeDirection;
+  volume: string;
+  openTime: string;
+  closeTime: string;
+  holdingSeconds: number;
+  openPrice: string;
+  closePrice: string;
+  stopLoss: string | null;
+  takeProfit: string | null;
+  rMultiple: string | null;
+  grossPnl: string;
+  commission: string;
+  swap: string;
+  netPnl: string;
+  source: TradeSource;
+  accountCurrency: string;
+}
+
+export interface PublicTrackRecordTradesResponse {
+  items: PublicTrackRecordTradeDto[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export interface SoloPositionDto {
   id: string;
   side: TradeDirection;
@@ -488,6 +584,33 @@ export const api = {
         direction: params.direction,
         tagIds: params.tagIds,
         timezone: params.timezone ?? 'Asia/Ho_Chi_Minh',
+      })}`,
+    ),
+
+  // Public Read-Only Track Record (no Authorization header)
+  getPublicTrackRecordOverview: (slug: string, params?: { timezone?: string }) =>
+    publicApiFetch<PublicTrackRecordOverviewDto>(
+      `/public/track-record/${encodeURIComponent(slug)}/overview${buildQuery({
+        timezone: params?.timezone ?? 'Asia/Ho_Chi_Minh',
+      })}`,
+    ),
+  getPublicTrackRecordCalendar: (slug: string, params?: { month?: string; timezone?: string }) =>
+    publicApiFetch<CalendarDaySummary[]>(
+      `/public/track-record/${encodeURIComponent(slug)}/calendar${buildQuery({
+        month: params?.month,
+        timezone: params?.timezone ?? 'Asia/Ho_Chi_Minh',
+      })}`,
+    ),
+  getPublicTrackRecordTrades: (
+    slug: string,
+    params?: { page?: number; limit?: number; from?: string; to?: string },
+  ) =>
+    publicApiFetch<PublicTrackRecordTradesResponse>(
+      `/public/track-record/${encodeURIComponent(slug)}/trades${buildQuery({
+        page: params?.page,
+        limit: params?.limit,
+        from: params?.from,
+        to: params?.to,
       })}`,
     ),
 };

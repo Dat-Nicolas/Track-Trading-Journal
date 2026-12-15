@@ -6,6 +6,7 @@ const DEFAULT_OWNER_EMAIL = process.env.PAPER_ACCOUNT_OWNER_EMAIL?.trim() || 'ad
 const ACCOUNT_NUMBER = process.env.PAPER_ACCOUNT_NUMBER?.trim() || 'PAPER-BOT-XAU-001';
 const ACCOUNT_NAME = process.env.PAPER_ACCOUNT_NAME?.trim() || 'Bot XAU/USD Paper Demo';
 const INITIAL_BALANCE = process.env.PAPER_INITIAL_BALANCE?.trim() || '10000.00';
+const PUBLIC_SLUG = (process.env.PAPER_PUBLIC_SLUG?.trim() || 'bot-xau-demo').toLowerCase();
 
 async function main() {
   let owner = await prisma.user.findUnique({ where: { email: DEFAULT_OWNER_EMAIL } });
@@ -32,6 +33,8 @@ async function main() {
     },
     update: {
       isSystemDemo: true,
+      isPublicReadOnly: true,
+      publicSlug: PUBLIC_SLUG,
     },
     create: {
       userId: owner.id,
@@ -46,6 +49,8 @@ async function main() {
       brokerTimezone: 'Asia/Ho_Chi_Minh',
       displayTimezone: 'Asia/Ho_Chi_Minh',
       isSystemDemo: true,
+      isPublicReadOnly: true,
+      publicSlug: PUBLIC_SLUG,
     },
   });
 
@@ -56,6 +61,8 @@ async function main() {
     accountNumber: account.accountNumber,
     initialBalance: account.initialBalance.toFixed(2),
     isSystemDemo: account.isSystemDemo,
+    isPublicReadOnly: account.isPublicReadOnly,
+    publicSlug: account.publicSlug,
   });
 }
 

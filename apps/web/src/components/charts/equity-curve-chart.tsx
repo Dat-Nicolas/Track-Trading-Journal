@@ -16,12 +16,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency, formatDateTimeInTz, pnlColorClass } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences-context';
 
+type EquityCurveChartPoint = Omit<EquityCurvePoint, 'tradeId'> & { tradeId?: string };
+
 interface EquityCurveChartProps {
   startingEquity: string;
-  points: EquityCurvePoint[];
+  points: EquityCurveChartPoint[];
   currency: string;
   timezone: string;
   loading?: boolean;
+  readOnly?: boolean;
 }
 
 export function EquityCurveChart({
@@ -30,10 +33,11 @@ export function EquityCurveChart({
   currency,
   timezone,
   loading = false,
+  readOnly = false,
 }: EquityCurveChartProps) {
   const { theme, t } = usePreferences();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const [hovered, setHovered] = React.useState<EquityCurvePoint | null>(null);
+  const [hovered, setHovered] = React.useState<EquityCurveChartPoint | null>(null);
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -105,7 +109,7 @@ export function EquityCurveChart({
       },
     });
 
-    const timeToPoint = new Map<number, EquityCurvePoint>();
+    const timeToPoint = new Map<number, EquityCurveChartPoint>();
     let prevTs = 0;
     const seriesData = points.map((p) => {
       let ts = p.unixTime;
@@ -174,21 +178,25 @@ export function EquityCurveChart({
           <TrendingUp className="h-5 w-5" />
         </div>
         <p className="mt-3 text-sm font-medium text-fg">{t.dashboard.emptyEquityTitle}</p>
-        <p className="mt-1 max-w-md text-xs text-fg-muted">{t.dashboard.emptyEquityDesc}</p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <Link href="/import">
-            <Button size="sm">
-              <Upload className="h-3.5 w-3.5" />
-              {t.dashboard.ctaImportMt5}
-            </Button>
-          </Link>
-          <Link href="/accounts">
-            <Button size="sm" variant="secondary">
-              <Wallet className="h-3.5 w-3.5" />
-              {t.dashboard.ctaManageAccounts}
-            </Button>
-          </Link>
-        </div>
+        <p className="mt-1 max-w-md text-xs text-fg-muted">
+          {readOnly ? t.publicTrackRecord.emptyEquityReadOnly : t.dashboard.emptyEquityDesc}
+        </p>
+        {!readOnly && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <Link href="/import">
+              <Button size="sm">
+                <Upload className="h-3.5 w-3.5" />
+                {t.dashboard.ctaImportMt5}
+              </Button>
+            </Link>
+            <Link href="/accounts">
+              <Button size="sm" variant="secondary">
+                <Wallet className="h-3.5 w-3.5" />
+                {t.dashboard.ctaManageAccounts}
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
     );
   }

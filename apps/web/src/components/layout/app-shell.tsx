@@ -318,7 +318,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [vipOpen, setVipOpen] = React.useState(false);
 
   const isAuthPage = pathname === '/login' || pathname === '/register';
-  const isPublicRoute = isAuthPage || pathname === '/solo' || pathname.startsWith('/solo/');
+  const isTrackRecordPage = pathname.startsWith('/track-record/');
+  const isPublicRoute =
+    isAuthPage || isTrackRecordPage || pathname === '/solo' || pathname.startsWith('/solo/');
 
   React.useEffect(() => {
     if (!loading && !user && !isPublicRoute) {
@@ -338,7 +340,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [locale],
   );
 
-  if (isAuthPage) {
+  if (isAuthPage || isTrackRecordPage) {
     return <>{children}</>;
   }
 

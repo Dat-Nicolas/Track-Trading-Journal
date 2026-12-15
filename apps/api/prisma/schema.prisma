@@ -69,9 +69,11 @@ model TradingAccount {
   currentEquity   Decimal?  @db.Decimal(18, 2)
   brokerTimezone  String    @default("Europe/Athens")
   displayTimezone String    @default("Asia/Ho_Chi_Minh")
-  webhookSecret   String?
-  isSystemDemo    Boolean   @default(false)
-  createdAt       DateTime  @default(now())
+  webhookSecret    String?
+  isSystemDemo     Boolean   @default(false)
+  isPublicReadOnly Boolean   @default(false)
+  publicSlug       String?   @unique
+  createdAt        DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)

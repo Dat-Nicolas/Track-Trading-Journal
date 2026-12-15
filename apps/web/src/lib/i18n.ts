@@ -127,6 +127,7 @@ export const DICTIONARY = {
       attachedChart: 'Đã đính kèm ảnh biểu đồ',
       drawer: {
         sourceWebhook: 'MT5 EA Realtime',
+        sourcePaperBot: 'Paper Bot',
         sourceImport: 'MT5 Statement Import',
         openLabel: 'Mở lệnh',
         closeLabel: 'Đóng lệnh',
@@ -313,9 +314,33 @@ export const DICTIONARY = {
       step3BDesc:
         'Bao gồm quyền lợi nhóm VIP Kèo kèm Bot quét tín hiệu realtime, cảnh báo điểm vào lệnh và SL/TP tự động 24/5.',
       contactBotCta: 'Nhắn Admin tư vấn VIP Bot',
+      liveTrackRecordCta: 'Xem Live Track Record',
       botMessage:
         'Chào Admin, mình muốn tìm hiểu gói tham gia nhóm VIP có Bot tín hiệu tự động.',
       tiktokCta: 'Follow kênh TikTok',
+    },
+    publicTrackRecord: {
+      badge: 'Paper Demo · Read-Only · Đã trừ spread & phí giả lập',
+      joinVipCta: 'Nhận tín hiệu VIP Bot',
+      initialCapital: 'Vốn khởi đầu',
+      currentEquity: 'Equity hiện tại',
+      maxDrawdown: 'Max Drawdown',
+      equityTitle: 'Biểu đồ tăng trưởng Equity',
+      equitySubtitle: 'Lợi nhuận thực nhận sau spread & phí hoa hồng giả lập',
+      emptyEquityReadOnly: 'Tài khoản Paper Demo đang chờ các lệnh đóng đầu tiên từ Bot.',
+      calendarTitle: 'Lịch PnL theo ngày',
+      calendarHint: 'Bấm vào một ngày để lọc nhanh các lệnh đóng trong ngày đó',
+      tradesTitle: 'Lịch sử lệnh đã đóng',
+      tradesSubtitle: 'Dữ liệu chỉ đọc được đồng bộ tự động từ Bot tín hiệu',
+      filteredByDate: 'Đang lọc ngày',
+      clearDateFilter: 'Xem tất cả ngày',
+      emptyTrades: 'Chưa có lệnh nào được ghi nhận trong khoảng này.',
+      sourcePaperBot: 'Paper Bot',
+      notFoundTitle: 'Không tìm thấy Track Record công khai',
+      notFoundDesc:
+        'Liên kết không tồn tại hoặc tài khoản này không mở chế độ xem công khai.',
+      signInBtn: 'Đăng nhập',
+      dashboardBtn: 'Về Dashboard',
     },
   },
   en: {
@@ -444,6 +469,7 @@ export const DICTIONARY = {
       attachedChart: 'Chart snapshot attached',
       drawer: {
         sourceWebhook: 'MT5 EA Realtime',
+        sourcePaperBot: 'Paper Bot',
         sourceImport: 'MT5 Statement Import',
         openLabel: 'Open Time',
         closeLabel: 'Close Time',
@@ -631,9 +657,33 @@ export const DICTIONARY = {
       step3BDesc:
         'Includes full VIP Signals access plus a 24/5 automated signal Bot with real-time entry, SL, and TP alerts.',
       contactBotCta: 'Message Admin for VIP Bot',
+      liveTrackRecordCta: 'View Live Track Record',
       botMessage:
         'Hi Admin, I would like information about joining the Paid VIP group with the automated signal Bot.',
       tiktokCta: 'Follow on TikTok',
+    },
+    publicTrackRecord: {
+      badge: 'Paper Demo · Read-Only · Simulated spread & fees deducted',
+      joinVipCta: 'Get VIP Bot Signals',
+      initialCapital: 'Initial Capital',
+      currentEquity: 'Current Equity',
+      maxDrawdown: 'Max Drawdown',
+      equityTitle: 'Equity Curve',
+      equitySubtitle: 'Net performance after simulated spread & commission',
+      emptyEquityReadOnly: 'This Paper Demo account is awaiting its first closed trades from the Bot.',
+      calendarTitle: 'Daily PnL Calendar',
+      calendarHint: 'Click any trading day to filter closed trades below',
+      tradesTitle: 'Closed Trades History',
+      tradesSubtitle: 'Read-only log synced automatically from the signal Bot',
+      filteredByDate: 'Filtered date',
+      clearDateFilter: 'Show all dates',
+      emptyTrades: 'No closed trades recorded for this selection yet.',
+      sourcePaperBot: 'Paper Bot',
+      notFoundTitle: 'Public Track Record Not Found',
+      notFoundDesc:
+        'This link does not exist or public read-only viewing is not enabled for this account.',
+      signInBtn: 'Sign in',
+      dashboardBtn: 'Go to Dashboard',
     },
   },
 } as const;
