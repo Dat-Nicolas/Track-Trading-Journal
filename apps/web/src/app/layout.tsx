@@ -12,7 +12,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'TrackDailyTrade — Trading Journal & Analytics',
+  title: 'Omni Calendar — Trading Journal & Analytics',
   description:
     'Multi-platform Trading Journal with MT5 Auto-Sync, Deep Analytics, and Trade Replay.',
 };

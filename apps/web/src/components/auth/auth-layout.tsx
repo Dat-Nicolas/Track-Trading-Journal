@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Activity, BarChart3, ShieldCheck, TrendingUp, Zap } from 'lucide-react';
+import { BarChart3, ShieldCheck, TrendingUp, Zap } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/brand-logo';
 
 interface AuthLayoutProps {
   title: string;
@@ -52,11 +53,9 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       {/* Top minimal bar */}
       <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center px-5 sm:px-8">
         <Link href="/login" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25">
-            <Activity className="h-4 w-4" />
-          </div>
+          <BrandLogo className="h-9 w-9 rounded-xl shadow-md" />
           <span className="text-[15px] font-bold tracking-tight text-slate-900">
-            TrackDailyTrade
+            Omni Calendar
           </span>
         </Link>
       </header>

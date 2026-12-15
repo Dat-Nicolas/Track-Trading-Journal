@@ -4,7 +4,6 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Activity,
   BookOpen,
   CalendarDays,
   LayoutDashboard,
@@ -17,6 +16,7 @@ import {
   Upload,
   Wallet,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/lib/auth-context';
 import { formatCurrency, pnlColorClass } from '@/lib/format';
@@ -85,12 +85,10 @@ function SidebarContent() {
       >
         {!sidebarCollapsed && (
           <Link href="/" className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-              <Activity className="h-4 w-4" />
-            </div>
+            <BrandLogo className="h-8 w-8 rounded-lg" />
             <div className="min-w-0">
               <p className="truncate text-[13.5px] font-semibold tracking-tight text-fg">
-                TrackDailyTrade
+                Omni Calendar
               </p>
               <p className="truncate text-[11px] text-fg-muted">{t.nav.brandSubtitle}</p>
             </div>

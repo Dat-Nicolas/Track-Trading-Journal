@@ -4,7 +4,6 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Activity,
   Globe,
   Languages,
   LogOut,
@@ -14,6 +13,7 @@ import {
   Sun,
   Wallet,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
@@ -98,10 +98,10 @@ export function GlobalTopbar() {
         <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
           <Link
             href="/"
-            aria-label="TrackDailyTrade"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm md:hidden"
+            aria-label="Omni Calendar"
+            className="shrink-0 md:hidden"
           >
-            <Activity className="h-4 w-4" aria-hidden="true" />
+            <BrandLogo className="h-9 w-9 rounded-lg" />
           </Link>
 
           <Select
