@@ -1,6 +1,8 @@
 import type {
   AnalyticsBreakdownsResponse,
   AnalyticsOverview,
+  AuthResponseDto,
+  AuthUserDto,
   CalendarDaySummary,
   EquityCurveResponse,
   Platform,
@@ -9,8 +11,36 @@ import type {
   TradeSource,
 } from '@trackdailytrade/shared';
 
+export type { AuthResponseDto, AuthUserDto };
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:3005/api';
+
+const AUTH_TOKEN_KEY = 'tdt_auth_token';
+
+export const authToken = {
+  get: (): string | undefined => {
+    try {
+      return localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  set: (token: string) => {
+    try {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } catch {
+      // ignore storage errors
+    }
+  },
+  clear: () => {
+    try {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  },
+};
 
 export interface AccountDto {
   id: string;
@@ -153,10 +183,13 @@ function buildQuery(params: Record<string, string | number | string[] | undefine
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+  const bearer = authToken.get();
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       ...(init?.headers ?? {}),
     },
     cache: 'no-store',
@@ -180,7 +213,151 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface SoloPositionDto {
+  id: string;
+  side: TradeDirection;
+  lots: string;
+  entryPrice: string;
+  stopLoss: string | null;
+  takeProfit: string | null;
+  openTime: string;
+  exitPrice: string | null;
+  closeTime: string | null;
+  closeReason: string | null;
+  netPnl: string;
+}
+
+export interface SoloParticipantDto {
+  id: string;
+  displayName: string;
+  role: 'HOST' | 'GUEST';
+  netPnl: string;
+  roiPct: number;
+  equity: string;
+  floatingPnl: string;
+  freeMargin: string;
+  tradeCount: number;
+  openCount?: number;
+  winRate: number;
+  maxDrawdownPct: number;
+  curve: Array<{ unixTime: number; roiPct: number }>;
+  positions: SoloPositionDto[];
+}
+
+export interface SoloScoreboardDto {
+  code: string;
+  title: string | null;
+  status: 'WAITING' | 'ACTIVE' | 'COMPLETED';
+  durationMinutes: number;
+  startTime: string | null;
+  endTime: string | null;
+  serverTime: string;
+  price: string;
+  startingCapital: string;
+  stakeAmount: string;
+  stakeUnit: string;
+  winnerId: string | null;
+  leaderId: string | null;
+  youId: string | null;
+  participants: SoloParticipantDto[];
+}
+
+export type SoloChartInterval = '1m' | '5m' | '15m' | '30m' | '1h' | '4h' | '1d';
+
+export interface SoloChartCandleDto {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface SoloListItemDto {
+  code: string;
+  title: string | null;
+  status: SoloScoreboardDto['status'];
+  startTime: string | null;
+  endTime: string | null;
+  startingCapital: string;
+  stakeAmount: string;
+  stakeUnit: string;
+  winnerId: string | null;
+  participants: Array<{ id: string; displayName: string; role: 'HOST' | 'GUEST'; finalRoiPct: string | null }>;
+}
+
+// Token người chơi lưu trong trình duyệt theo mã phòng (không có đăng nhập).
+// ponytail: mất token (xoá dữ liệu trình duyệt) = mất quyền đặt lệnh phòng đó; thêm đăng nhập khi mở ra ngoài bạn bè.
+export const soloToken = {
+  get: (code: string) => {
+    try {
+      return localStorage.getItem(`solo:${code}`) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  set: (code: string, token: string) => {
+    try {
+      localStorage.setItem(`solo:${code}`, token);
+    } catch {
+      // bỏ qua: trình duyệt chặn storage
+    }
+  },
+};
+
+const soloPath = (code: string) => `/solo/${encodeURIComponent(code)}`;
+const soloHeaders = (code: string): HeadersInit => {
+  const t = soloToken.get(code);
+  return t ? { 'x-solo-token': t } : {};
+};
+
 export const api = {
+  // Authentication
+  authRegister: (body: { name: string; email: string; password: string; displayTimezone?: string }) =>
+    apiFetch<AuthResponseDto>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  authLogin: (body: { email: string; password: string }) =>
+    apiFetch<AuthResponseDto>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  authLogout: () => apiFetch<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+  authMe: () => apiFetch<AuthUserDto>('/auth/me'),
+  authUpdateProfile: (body: { name?: string; displayTimezone?: string }) =>
+    apiFetch<AuthUserDto>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),
+  authRotateWebhookKey: () => apiFetch<AuthUserDto>('/auth/rotate-webhook-key', { method: 'POST' }),
+
+  // Solo 1v1 vàng
+  getSoloList: () => apiFetch<SoloListItemDto[]>('/solo'),
+  getSoloCandles: (interval: SoloChartInterval = '1m', limit = 240) =>
+    apiFetch<SoloChartCandleDto[]>(`/solo/candles${buildQuery({ interval, limit })}`),
+  createSolo: (body: {
+    title?: string;
+    hostName: string;
+    durationMinutes: number;
+    startingCapital: string;
+    stakeAmount: string;
+    stakeUnit: string;
+  }) => apiFetch<{ code: string; token: string }>('/solo', { method: 'POST', body: JSON.stringify(body) }),
+  getSolo: (code: string) => apiFetch<SoloScoreboardDto>(soloPath(code), { headers: soloHeaders(code) }),
+  joinSolo: (code: string, body: { displayName: string }) =>
+    apiFetch<{ code: string; token: string }>(`${soloPath(code)}/join`, { method: 'POST', body: JSON.stringify(body) }),
+  soloOrder: (code: string, body: { side: TradeDirection; lots: string; stopLoss?: string; takeProfit?: string }) =>
+    apiFetch<SoloScoreboardDto>(`${soloPath(code)}/orders`, {
+      method: 'POST',
+      headers: soloHeaders(code),
+      body: JSON.stringify(body),
+    }),
+  soloClose: (code: string, positionId: string) =>
+    apiFetch<SoloScoreboardDto>(`${soloPath(code)}/positions/${encodeURIComponent(positionId)}/close`, {
+      method: 'POST',
+      headers: soloHeaders(code),
+    }),
+  soloCloseBulk: (code: string, mode: 'ALL' | 'PROFIT' | 'LOSS') =>
+    apiFetch<SoloScoreboardDto>(`${soloPath(code)}/positions/close-bulk`, {
+      method: 'POST',
+      headers: soloHeaders(code),
+      body: JSON.stringify({ mode }),
+    }),
+  cancelSolo: (code: string) =>
+    apiFetch<{ deleted: boolean }>(soloPath(code), { method: 'DELETE', headers: soloHeaders(code) }),
+
+  // Accounts
   getAccounts: () => apiFetch<AccountDto[]>('/accounts'),
   createAccount: (body: {
     name: string;

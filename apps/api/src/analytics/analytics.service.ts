@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, TradeDirection } from '@prisma/client';
+import { Prisma, TradeDirection, User } from '@prisma/client';
 import Decimal from 'decimal.js';
 import { DateTime } from 'luxon';
 import {
@@ -172,12 +172,13 @@ export class AnalyticsService {
   private async loadFilteredContext(
     filter: AnalyticsFilterInput,
     overrideDateRange?: { fromUtc: Date; toUtc: Date },
+    authUser?: User,
   ): Promise<{
     displayTimezone: string;
     startingEquity: Decimal;
     trades: AnalyticsTradeRow[];
   }> {
-    const user = await this.defaultUser.getDefaultUser();
+    const user = authUser ?? (await this.defaultUser.getDefaultUser());
     const displayTimezone = filter.timezone || user.displayTimezone || 'Asia/Ho_Chi_Minh';
 
     const accounts = await this.prisma.tradingAccount.findMany({
@@ -411,8 +412,8 @@ export class AnalyticsService {
     };
   }
 
-  async getOverview(filter: AnalyticsFilterInput): Promise<AnalyticsOverview> {
-    const { startingEquity, trades } = await this.loadFilteredContext(filter);
+  async getOverview(filter: AnalyticsFilterInput, authUser?: User): Promise<AnalyticsOverview> {
+    const { startingEquity, trades } = await this.loadFilteredContext(filter, undefined, authUser);
 
     let winCount = 0;
     let lossCount = 0;
@@ -512,8 +513,8 @@ export class AnalyticsService {
     };
   }
 
-  async getEquityCurve(filter: AnalyticsFilterInput): Promise<EquityCurveResponse> {
-    const { startingEquity, trades } = await this.loadFilteredContext(filter);
+  async getEquityCurve(filter: AnalyticsFilterInput, authUser?: User): Promise<EquityCurveResponse> {
+    const { startingEquity, trades } = await this.loadFilteredContext(filter, undefined, authUser);
     const { points } = this.computeEquitySeries(startingEquity, trades);
 
     return {
@@ -525,6 +526,7 @@ export class AnalyticsService {
   async getCalendar(
     filter: AnalyticsFilterInput,
     month?: string,
+    authUser?: User,
   ): Promise<CalendarDaySummary[]> {
     const zone = normalizeTimezoneZone(filter.timezone || 'Asia/Ho_Chi_Minh');
     let overrideRange: { fromUtc: Date; toUtc: Date } | undefined;
@@ -539,7 +541,7 @@ export class AnalyticsService {
       }
     }
 
-    const { displayTimezone, trades } = await this.loadFilteredContext(filter, overrideRange);
+    const { displayTimezone, trades } = await this.loadFilteredContext(filter, overrideRange, authUser);
 
     const byDate = new Map<
       string,
@@ -574,8 +576,11 @@ export class AnalyticsService {
       }));
   }
 
-  async getBreakdowns(filter: AnalyticsFilterInput): Promise<AnalyticsBreakdownsResponse> {
-    const { displayTimezone, trades } = await this.loadFilteredContext(filter);
+  async getBreakdowns(
+    filter: AnalyticsFilterInput,
+    authUser?: User,
+  ): Promise<AnalyticsBreakdownsResponse> {
+    const { displayTimezone, trades } = await this.loadFilteredContext(filter, undefined, authUser);
 
     const hourBuckets = Array.from({ length: 24 }, (_, h) => {
       const label = `${String(h).padStart(2, '0')}:00`;

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { AppShell } from '@/components/layout/app-shell';
 import { AstryxProvider } from '@/components/layout/astryx-provider';
+import { AuthProvider } from '@/lib/auth-context';
 import { PreferencesProvider } from '@/lib/preferences-context';
 import './globals.css';
 
@@ -47,7 +48,9 @@ export default function RootLayout({
       <body className="min-h-screen overflow-x-clip bg-canvas font-sans text-fg">
         <PreferencesProvider>
           <AstryxProvider>
-            <AppShell>{children}</AppShell>
+            <AuthProvider>
+              <AppShell>{children}</AppShell>
+            </AuthProvider>
           </AstryxProvider>
         </PreferencesProvider>
       </body>

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, TradeDirection } from '@prisma/client';
+import { Prisma, TradeDirection, User } from '@prisma/client';
 import Decimal from 'decimal.js';
 import { TradeQueryInput, UpdateTradeJournalInput } from '@trackdailytrade/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -72,8 +72,8 @@ export class TradesService {
     };
   }
 
-  async findAll(query: TradeQueryInput) {
-    const user = await this.defaultUser.getDefaultUser();
+  async findAll(query: TradeQueryInput, authUser?: User) {
+    const user = authUser ?? (await this.defaultUser.getDefaultUser());
     const displayTz = user.displayTimezone || 'Asia/Ho_Chi_Minh';
 
     const where: Prisma.TradeWhereInput = {
@@ -145,11 +145,11 @@ export class TradesService {
     };
   }
 
-  async getDistinctSymbols(accountId?: string) {
-    const user = await this.defaultUser.getDefaultUser();
+  async getDistinctSymbols(accountId?: string, userId?: string) {
+    const resolvedUserId = userId ?? (await this.defaultUser.getDefaultUser()).id;
     const rows = await this.prisma.trade.findMany({
       where: {
-        account: { userId: user.id },
+        account: { userId: resolvedUserId },
         ...(accountId ? { accountId } : {}),
       },
       distinct: ['symbol'],
@@ -159,23 +159,26 @@ export class TradesService {
     return rows.map((r) => r.symbol);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, userId?: string) {
     const trade = await this.prisma.trade.findUnique({
       where: { id },
       include: {
-        account: { select: { id: true, name: true, currency: true, platform: true } },
+        account: { select: { id: true, name: true, currency: true, platform: true, userId: true } },
         tags: { include: { tag: true } },
       },
     });
-    if (!trade) {
+    if (!trade || (userId && trade.account.userId !== userId)) {
       throw new NotFoundException(`Trade ${id} not found`);
     }
     return this.serializeTrade(trade);
   }
 
-  async updateJournal(id: string, input: UpdateTradeJournalInput) {
-    const existing = await this.prisma.trade.findUnique({ where: { id } });
-    if (!existing) {
+  async updateJournal(id: string, input: UpdateTradeJournalInput, userId?: string) {
+    const existing = await this.prisma.trade.findUnique({
+      where: { id },
+      include: { account: { select: { userId: true } } },
+    });
+    if (!existing || (userId && existing.account.userId !== userId)) {
       throw new NotFoundException(`Trade ${id} not found`);
     }
 
@@ -242,10 +245,19 @@ export class TradesService {
     const updated = await this.prisma.$transaction(async (tx) => {
       if (input.tagIds !== undefined) {
         const uniqueTagIds = Array.from(new Set(input.tagIds));
+        const allowedTagIds =
+          userId && uniqueTagIds.length > 0
+            ? (
+                await tx.tag.findMany({
+                  where: { id: { in: uniqueTagIds }, userId },
+                  select: { id: true },
+                })
+              ).map((t) => t.id)
+            : uniqueTagIds;
         await tx.tradeTag.deleteMany({ where: { tradeId: id } });
-        if (uniqueTagIds.length > 0) {
+        if (allowedTagIds.length > 0) {
           await tx.tradeTag.createMany({
-            data: uniqueTagIds.map((tagId) => ({ tradeId: id, tagId })),
+            data: allowedTagIds.map((tagId) => ({ tradeId: id, tagId })),
             skipDuplicates: true,
           });
         }
@@ -264,9 +276,12 @@ export class TradesService {
     return this.serializeTrade(updated);
   }
 
-  async remove(id: string) {
-    const existing = await this.prisma.trade.findUnique({ where: { id } });
-    if (!existing) {
+  async remove(id: string, userId?: string) {
+    const existing = await this.prisma.trade.findUnique({
+      where: { id },
+      include: { account: { select: { userId: true } } },
+    });
+    if (!existing || (userId && existing.account.userId !== userId)) {
       throw new NotFoundException(`Trade ${id} not found`);
     }
     await this.prisma.trade.delete({ where: { id } });

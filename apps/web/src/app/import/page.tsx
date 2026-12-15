@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { api, API_BASE_URL, type ImportResultDto, type SyncLogDto } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import {
   BROKER_TIMEZONE_PRESETS,
   formatCurrency,
@@ -36,6 +37,7 @@ import { cn } from '@/lib/utils';
 
 export default function ImportPage() {
   const { t } = usePreferences();
+  const { user } = useAuth();
   const { accounts, filters, refreshTick, refreshReferences } = useGlobalFilters();
   const [accountId, setAccountId] = React.useState('');
   const [brokerTimezone, setBrokerTimezone] = React.useState('Europe/Athens');
@@ -51,7 +53,10 @@ export default function ImportPage() {
 
   const tz = filters.timezone ?? 'Asia/Ho_Chi_Minh';
   const shortTz = getShortTimezoneLabel(tz);
-  const batchWebhookUrl = `${API_BASE_URL.replace('localhost', '127.0.0.1')}/webhooks/mt5/batch`;
+  const baseWebhookUrl = `${API_BASE_URL.replace('localhost', '127.0.0.1')}/webhooks/mt5/batch`;
+  const batchWebhookUrl = user?.webhookKey
+    ? `${baseWebhookUrl}?key=${encodeURIComponent(user.webhookKey)}`
+    : baseWebhookUrl;
 
   React.useEffect(() => {
     if (!accountId && accounts.length > 0) {

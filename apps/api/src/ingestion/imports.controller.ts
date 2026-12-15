@@ -6,13 +6,18 @@ import {
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { User } from '@prisma/client';
 import { AccountsService } from '../accounts/accounts.service';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Mt5StatementImportAdapter } from './adapters/mt5-statement-import.adapter';
 import { TradeIngestionService } from './ingestion.service';
 
+@UseGuards(JwtAuthGuard)
 @Controller('imports')
 export class ImportsController {
   constructor(
@@ -28,6 +33,7 @@ export class ImportsController {
     }),
   )
   async importMt5Statement(
+    @CurrentUser() user: User,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('accountId') accountId: string | undefined,
     @Body('brokerTimezone') brokerTimezoneOverride?: string,
@@ -40,7 +46,7 @@ export class ImportsController {
       throw new BadRequestException('Missing required field "accountId"');
     }
 
-    const account = await this.accountsService.findOne(accountId);
+    const account = await this.accountsService.findOne(accountId, user.id);
     const brokerTimezone = brokerTimezoneOverride?.trim() || account.brokerTimezone;
     const dryRun = dryRunRaw === true || dryRunRaw === 'true' || dryRunRaw === '1';
 
@@ -64,11 +70,16 @@ export class ImportsController {
   }
 
   @Get('logs')
-  getSyncLogs(@Query('accountId') accountId?: string, @Query('limit') limit?: string) {
+  getSyncLogs(
+    @CurrentUser() user: User,
+    @Query('accountId') accountId?: string,
+    @Query('limit') limit?: string,
+  ) {
     const parsedLimit = limit ? Number(limit) : 30;
     return this.ingestionService.getSyncLogs(
       accountId || undefined,
       Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 30,
+      user.id,
     );
   }
 }

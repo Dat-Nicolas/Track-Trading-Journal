@@ -1,19 +1,39 @@
 import { Platform, Prisma, PrismaClient } from '@prisma/client';
+import { randomBytes, scryptSync } from 'crypto';
 
 const prisma = new PrismaClient();
 
-export const DEFAULT_USER_EMAIL = 'trader@trackdailytrade.local';
+export const DEFAULT_USER_EMAIL = 'admin@gmail.com';
+const LEGACY_USER_EMAIL = 'trader@trackdailytrade.local';
+
+function hashPassword(password: string) {
+  const salt = randomBytes(16).toString('hex');
+  return `scrypt$${salt}$${scryptSync(password, salt, 64).toString('hex')}`;
+}
 
 async function main() {
-  const user = await prisma.user.upsert({
-    where: { email: DEFAULT_USER_EMAIL },
-    update: {},
-    create: {
-      email: DEFAULT_USER_EMAIL,
-      name: 'Default Trader',
-      displayTimezone: 'Asia/Ho_Chi_Minh',
-    },
-  });
+  let existingUser = await prisma.user.findUnique({ where: { email: DEFAULT_USER_EMAIL } });
+  if (!existingUser) {
+    existingUser = await prisma.user.findUnique({ where: { email: LEGACY_USER_EMAIL } });
+  }
+
+  const user = existingUser
+    ? await prisma.user.update({
+        where: { id: existingUser.id },
+        data: {
+          email: DEFAULT_USER_EMAIL,
+          name: existingUser.name === 'Default Trader' ? 'Admin' : existingUser.name,
+          passwordHash: hashPassword('admin123'),
+        },
+      })
+    : await prisma.user.create({
+        data: {
+          email: DEFAULT_USER_EMAIL,
+          name: 'Admin',
+          passwordHash: hashPassword('admin123'),
+          displayTimezone: 'Asia/Ho_Chi_Minh',
+        },
+      });
 
   const defaultAccount = await prisma.tradingAccount.upsert({
     where: {

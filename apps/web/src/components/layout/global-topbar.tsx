@@ -2,17 +2,20 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Activity,
   Crown,
   Globe,
   Languages,
+  LogOut,
   Moon,
   RefreshCw,
   SlidersHorizontal,
   Sun,
   Wallet,
 } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -44,6 +47,8 @@ import { type DatePreset, useGlobalFilters } from './filter-context';
 const ALL_ACCOUNTS_VAL = '__all__';
 
 export function GlobalTopbar({ onOpenVip }: { onOpenVip?: () => void }) {
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const {
     theme,
     toggleTheme,
@@ -271,6 +276,24 @@ export function GlobalTopbar({ onOpenVip }: { onOpenVip?: () => void }) {
               )}
             />
           </Button>
+
+          {/* Mobile Sign Out (< md only; desktop has it in Sidebar footer) */}
+          {user && (
+            <Button
+              type="button"
+              size="icon"
+              variant="secondary"
+              title={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+              aria-label={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+              onClick={async () => {
+                await logout();
+                router.replace('/login');
+              }}
+              className="h-9 w-9 md:hidden"
+            >
+              <LogOut className="h-3.5 w-3.5 text-fg-secondary" />
+            </Button>
+          )}
         </div>
       </div>
 

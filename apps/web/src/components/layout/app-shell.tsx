@@ -2,21 +2,26 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BookOpen,
   CalendarDays,
   Crown,
   LayoutDashboard,
+  Loader2,
+  LogIn,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Swords,
   Upload,
   Wallet,
 } from 'lucide-react';
 import { CommunityVipDialog } from '@/components/community/community-vip-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAuth } from '@/lib/auth-context';
 import { formatCurrency, pnlColorClass } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences-context';
 import { cn } from '@/lib/utils';
@@ -25,9 +30,16 @@ import { GlobalTopbar } from './global-topbar';
 
 function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
   const pathname = usePathname();
-  const { t, sidebarCollapsed, toggleSidebar } = usePreferences();
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const { t, locale, sidebarCollapsed, toggleSidebar } = usePreferences();
   const { selectedAccount, activeAccountCurrency, totalPortfolioEquity, totalPortfolioNetPnl } =
     useGlobalFilters();
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/login');
+  };
 
   const navGroups = React.useMemo(
     () => [
@@ -40,7 +52,10 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
       },
       {
         title: t.nav.groupJournal,
-        items: [{ href: '/trades', label: t.nav.trades, icon: BookOpen }],
+        items: [
+          { href: '/trades', label: t.nav.trades, icon: BookOpen },
+          { href: '/solo', label: t.nav.solo, icon: Swords },
+        ],
       },
       {
         title: t.nav.groupData,
@@ -159,7 +174,7 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
         ))}
       </nav>
 
-      {/* Footer: VIP CTA + Clean Account Equity Summary */}
+      {/* Footer: VIP CTA + Account Equity Summary + User Identity */}
       <div className="space-y-2.5 border-t border-border p-3">
         {sidebarCollapsed ? (
           <>
@@ -192,6 +207,39 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
                 {formatCurrency(equityValue, activeAccountCurrency)}
               </TooltipContent>
             </Tooltip>
+
+            {user ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    aria-label={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                    className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition-colors hover:border-border-strong hover:text-loss"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  {user.name} · {locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href="/login"
+                    aria-label={locale === 'vi' ? 'Đăng nhập' : 'Sign in'}
+                    className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+                  >
+                    <LogIn className="h-4 w-4" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  {locale === 'vi' ? 'Đăng nhập' : 'Sign in'}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </>
         ) : (
           <>
@@ -208,20 +256,53 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
               </Badge>
             </button>
 
-            <div className="rounded-xl border border-border bg-surface p-3 shadow-card">
-              <div className="flex items-center justify-between">
-                <span className="truncate text-[11px] font-medium text-fg-muted">
-                  {selectedAccount ? selectedAccount.name : t.nav.portfolioEquity}
-                </span>
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+            {user && (
+              <div className="rounded-xl border border-border bg-surface p-3 shadow-card">
+                <div className="flex items-center justify-between">
+                  <span className="truncate text-[11px] font-medium text-fg-muted">
+                    {selectedAccount ? selectedAccount.name : t.nav.portfolioEquity}
+                  </span>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                </div>
+                <p className="font-num mt-1 text-[15px] font-semibold text-fg">
+                  {formatCurrency(equityValue, activeAccountCurrency)}
+                </p>
+                <p className={cn('font-num mt-0.5 text-[11px]', pnlColorClass(pnlValue))}>
+                  {formatCurrency(pnlValue, activeAccountCurrency, true)} Net PnL
+                </p>
               </div>
-              <p className="font-num mt-1 text-[15px] font-semibold text-fg">
-                {formatCurrency(equityValue, activeAccountCurrency)}
-              </p>
-              <p className={cn('font-num mt-0.5 text-[11px]', pnlColorClass(pnlValue))}>
-                {formatCurrency(pnlValue, activeAccountCurrency, true)} Net PnL
-              </p>
-            </div>
+            )}
+
+            {user ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-2.5 py-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-[11px] font-semibold uppercase text-[var(--accent-fg)]">
+                    {user.name.slice(0, 1)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-fg">{user.name}</p>
+                    <p className="truncate text-[10.5px] text-fg-muted">{user.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  title={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                  aria-label={locale === 'vi' ? 'Đăng xuất' : 'Sign out'}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-hover hover:text-loss"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-fg transition-colors hover:border-border-strong hover:bg-hover"
+              >
+                <LogIn className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+                {locale === 'vi' ? 'Đăng nhập / Đăng ký' : 'Sign in / Register'}
+              </Link>
+            )}
           </>
         )}
       </div>
@@ -231,19 +312,46 @@ function SidebarContent({ onOpenVip }: { onOpenVip: () => void }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading } = useAuth();
   const { locale } = usePreferences();
   const [vipOpen, setVipOpen] = React.useState(false);
+
+  const isAuthPage = pathname === '/login' || pathname === '/register';
+  const isPublicRoute = isAuthPage || pathname === '/solo' || pathname.startsWith('/solo/');
+
+  React.useEffect(() => {
+    if (!loading && !user && !isPublicRoute) {
+      router.replace('/login');
+    }
+  }, [loading, user, isPublicRoute, router]);
 
   const mobileNavItems = React.useMemo(
     () => [
       { href: '/', label: locale === 'vi' ? 'Tổng quan' : 'Home', icon: LayoutDashboard },
       { href: '/calendar', label: locale === 'vi' ? 'Lịch' : 'Calendar', icon: CalendarDays },
       { href: '/trades', label: locale === 'vi' ? 'Nhật ký' : 'Trades', icon: BookOpen },
+      { href: '/solo', label: 'Solo', icon: Swords },
       { href: '/import', label: locale === 'vi' ? 'Đồng bộ' : 'Sync', icon: Upload },
       { href: '/accounts', label: locale === 'vi' ? 'Tài khoản' : 'Accounts', icon: Wallet },
     ],
     [locale],
   );
+
+  if (isAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (!isPublicRoute && (loading || !user)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-fg">
+        <div className="flex items-center gap-2.5 text-sm text-fg-muted">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-fg)]" />
+          <span>{locale === 'vi' ? 'Đang kiểm tra phiên đăng nhập...' : 'Checking session...'}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -269,7 +377,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           data-testid="mobile-bottom-nav"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-topbar/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-          <div className="grid grid-cols-5">
+          <div className="grid grid-cols-6">
             {mobileNavItems.map((item) => {
               const Icon = item.icon;
               const isActive =
